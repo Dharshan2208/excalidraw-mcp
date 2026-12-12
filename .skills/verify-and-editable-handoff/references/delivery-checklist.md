@@ -4,7 +4,7 @@ Verify every item below before marking a diagram complete:
 
 ## Geometry & Layout
 - [ ] `auto_fix_layout(dry_run=True, repair_scope="all", min_gap=30.0)` returns `no_changes_needed` (or all reported defects intentionally reviewed).
-- [ ] If defects appeared, `auto_fix_layout(dry_run=False, repair_scope="all", aggressiveness="balanced", min_gap=30.0)` (or `"connectors"`, `"frames"`, `"overlaps"`, `"text"`) resolved them without breaking intentional layout.
+- [ ] If defects appeared, `auto_fix_layout(dry_run=False, repair_scope="all", aggressiveness="balanced", min_gap=30.0)` (or `"connectors"`, `"containment"`, `"overlaps"`, `"text"`, `"spacing"`) resolved them without breaking intentional layout.
 
 ## Visual Inspection
 - [ ] `preview(scale=1.0, padding=40, background=True)` inspected directly for text clipping, readability, and contrast.
@@ -16,6 +16,6 @@ Verify every item below before marking a diagram complete:
 - [ ] Shape labels have `containerId` pointing to their host element rather than floating loose.
 - [ ] No elements are unexpectedly locked (`locked: false`).
 
-## Saved / Exported Artifacts
-- [ ] **With `EXCALIDRAW_TOOLSET=full`**: native editable `.excalidraw` saved via `scene_storage(action="save", name="...", overwrite=True)` and/or PNG/SVG exported via `export_png` / `export_svg` as requested.
-- [ ] **In default `core` mode**: active JSON retrieved cleanly via `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")` (and PNG preview inspected via `preview()`).
+## Saved / Exported Artifacts (`core` & `full`)
+- [ ] Native editable `.excalidraw` (or Obsidian `.excalidraw.md`) saved via `scene_storage(action="save", name="...", overwrite=True)`.
+- [ ] Raster/vector image exported cleanly via `export_diagram(name="...", format="png" | "svg", overwrite=True)`.

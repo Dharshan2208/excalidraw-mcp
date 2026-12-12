@@ -13,7 +13,7 @@ Color = Annotated[
     str,
     Field(
         strict=True,
-        pattern=r"^(?:transparent|#[0-9A-Fa-f]{3}|#[0-9A-Fa-f]{4}|#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{8})$",
+        pattern=r"^(?:transparent|#[0-9A-Fa-f]{3,4}|#[0-9A-Fa-f]{6}|#[0-9A-Fa-f]{8})$",
     ),
 ]
 MinGap = Annotated[float, Field(strict=True, ge=0, le=1000)]
@@ -73,46 +73,46 @@ ConnectorFace = Literal["top", "bottom", "left", "right"]
 
 class GraphNode(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    id: ElementId
-    label: Label
-    shape: ShapeType = "rectangle"
-    cluster: ElementId | None = None
-    strokeColor: Color | None = None
-    backgroundColor: Color | None = None
-    fillStyle: FillStyle | None = None
-    strokeWidth: StrokeWidth | None = None
-    strokeStyle: StrokeStyle | None = None
-    opacity: Opacity | None = None
-    roundness: Roundness | None = None
-    font_family: FontFamily | None = None
-    font_size: FontSize | None = None
+    id: ElementId = Field(description="Unique node ID.")
+    label: Label = Field(description="Node text.")
+    shape: ShapeType = Field(default="rectangle", description="Geometry.")
+    cluster: ElementId | None = Field(default=None, description="Cluster ID.")
+    strokeColor: Color | None = Field(default=None, description="Border hex.")
+    backgroundColor: Color | None = Field(default=None, description="Fill hex.")
+    fillStyle: FillStyle | None = Field(default=None, description="Fill style.")
+    strokeWidth: StrokeWidth | None = Field(default=None, description="Width px.")
+    strokeStyle: StrokeStyle | None = Field(default=None, description="Line style.")
+    opacity: Opacity | None = Field(default=None, description="Alpha 0-100.")
+    roundness: Roundness | None = Field(default=None, description="Corners.")
+    font_family: FontFamily | None = Field(default=None, description="Font.")
+    font_size: FontSize | None = Field(default=None, description="Font px.")
 
 
 class GraphCluster(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    id: ElementId
-    label: Label
+    id: ElementId = Field(description="Cluster ID.")
+    label: Label = Field(description="Cluster title.")
 
 
 class GraphEdge(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    id: ElementId | None = None
-    source: ElementId
-    target: ElementId
-    label: Label = ""
-    elbowed: Boolean | None = None
-    routing_mode: RoutingMode | None = None
-    roundness: Roundness | None = None
-    source_face: ConnectorFace | None = None
-    target_face: ConnectorFace | None = None
-    startArrowhead: Arrowhead | None = None
-    endArrowhead: Arrowhead | None = None
-    strokeColor: Color | None = None
-    strokeWidth: StrokeWidth | None = None
-    strokeStyle: StrokeStyle | None = None
-    opacity: Opacity | None = None
-    font_family: FontFamily | None = None
-    font_size: FontSize | None = None
+    id: ElementId | None = Field(default=None, description="Edge ID.")
+    source: ElementId = Field(description="Source ID.")
+    target: ElementId = Field(description="Target ID.")
+    label: Label = Field(default="", description="Edge label.")
+    elbowed: Boolean | None = Field(default=None, description="Orthogonal elbows.")
+    routing_mode: RoutingMode | None = Field(default=None, description="Routing mode.")
+    roundness: Roundness | None = Field(default=None, description="Corners.")
+    source_face: ConnectorFace | None = Field(default=None, description="Start side.")
+    target_face: ConnectorFace | None = Field(default=None, description="End side.")
+    startArrowhead: Arrowhead | None = Field(default=None, description="Start cap.")
+    endArrowhead: Arrowhead | None = Field(default=None, description="End cap.")
+    strokeColor: Color | None = Field(default=None, description="Line hex.")
+    strokeWidth: StrokeWidth | None = Field(default=None, description="Width px.")
+    strokeStyle: StrokeStyle | None = Field(default=None, description="Line style.")
+    opacity: Opacity | None = Field(default=None, description="Alpha 0-100.")
+    font_family: FontFamily | None = Field(default=None, description="Label font.")
+    font_size: FontSize | None = Field(default=None, description="Font px.")
 
     @model_validator(mode="after")
     def distinct_ends(self):
@@ -171,7 +171,7 @@ LiveServerAction = Literal["start", "stop"]
 
 
 class BatchOperation(BaseModel):
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="forbid")
     action: Literal[
         "add_rectangle",
         "add_circle",
@@ -194,7 +194,7 @@ class BatchOperation(BaseModel):
         "resolve_layout",
         "auto_fix_layout",
     ]
-    client_id: str | None = None
+    client_id: str | None = Field(default=None, description="Ref key for 'client:<id>'.")
     x: float | None = None
     y: float | None = None
     x2: float | None = None
@@ -226,9 +226,11 @@ class BatchOperation(BaseModel):
     routing_mode: RoutingMode | None = None
     source_face: ConnectorFace | None = None
     target_face: ConnectorFace | None = None
+    startArrowhead: Arrowhead | None = None
+    endArrowhead: Arrowhead | None = None
     roundness: Roundness | None = None
-    strokeColor: str | None = None
-    backgroundColor: str | None = None
+    strokeColor: Color | None = None
+    backgroundColor: Color | None = None
     fillStyle: FillStyle | None = None
     strokeWidth: int | None = None
     strokeStyle: StrokeStyle | None = None
@@ -237,8 +239,8 @@ class BatchOperation(BaseModel):
     min_gap_x: float | None = None
     min_gap_y: float | None = None
     min_gap: float | None = None
-    repair_scope: str | None = None
-    aggressiveness: str | None = None
+    repair_scope: RepairScope | None = None
+    aggressiveness: Aggressiveness | None = None
     dry_run: bool | None = None
     layer_gap: float | None = None
     frame_padding: float | None = None

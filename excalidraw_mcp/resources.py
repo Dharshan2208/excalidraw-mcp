@@ -424,7 +424,7 @@ def get_resource(
             "identifier": "capabilities",
             "active_toolset": toolset,
             "server_version": get_server_version(),
-            "tool_count": 21 if is_full else 12,
+            "tool_count": 18 if is_full else 14,
             "config": {
                 "scene_dir": str(scene_directory()),
                 "max_elements": max_elements(),

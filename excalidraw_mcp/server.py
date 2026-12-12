@@ -2,7 +2,7 @@
 
 from hashlib import sha256
 import json
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import anyio
 from fastmcp import FastMCP, Context
@@ -11,7 +11,7 @@ from fastmcp.tools.base import Tool, ToolResult
 from fastmcp.utilities.types import Image
 from mcp.types import ContentBlock, EmbeddedResource, TextContent, TextResourceContents
 from mcp.types import ToolAnnotations
-from pydantic import AnyUrl
+from pydantic import AnyUrl, Field
 
 _orig_convert_result = Tool.convert_result
 
@@ -36,6 +36,100 @@ def _custom_convert_result(self, raw_value: Any) -> ToolResult:
 Tool.convert_result = _custom_convert_result  # type: ignore[method-assign]
 
 
+def _compact_schema_node(node: Any) -> Any:
+    """Flatten nullable anyOf unions and drop redundant schema metadata to cut token cost."""
+    if isinstance(node, list):
+        return [_compact_schema_node(item) for item in node]
+    if not isinstance(node, dict):
+        return node
+
+    out: dict[str, Any] = {}
+    for k, v in node.items():
+        if k == "title":
+            continue
+        if k == "default" and v is None:
+            continue
+        if k in ("properties", "$defs") and isinstance(v, dict):
+            out[k] = {pk: _compact_schema_node(pv) for pk, pv in v.items()}
+        elif k == "additionalProperties" and isinstance(v, dict):
+            out[k] = _compact_schema_node(v)
+        else:
+            out[k] = _compact_schema_node(v)
+
+    any_of = out.get("anyOf")
+    if isinstance(any_of, list) and len(any_of) >= 2:
+        non_null = [b for b in any_of if b != {"type": "null"}]
+        if len(non_null) == 1 and isinstance(non_null[0], dict):
+            del out["anyOf"]
+            merged = dict(non_null[0])
+            for mk, mv in out.items():
+                if mk not in merged or mk == "description":
+                    merged[mk] = mv
+            out = merged
+        elif len(non_null) < len(any_of):
+            out["anyOf"] = non_null
+
+    return out
+
+
+def _hoist_repeated_leaf_defs(schema: dict[str, Any]) -> dict[str, Any]:
+    """Extract repeated long Color patterns and Arrowhead enums into $defs cleanly."""
+    color_pat_prefix = "^(?:transparent|#"
+    defs: dict[str, Any] = dict(schema.get("$defs") or {})
+
+    def _visit(node: Any, count_only: bool) -> None:
+        if isinstance(node, list):
+            for x in node:
+                _visit(x, count_only)
+            return
+        if not isinstance(node, dict):
+            return
+        if node.get("type") == "string":
+            pat = node.get("pattern")
+            enum = node.get("enum")
+            if isinstance(pat, str) and pat.startswith(color_pat_prefix):
+                counts["Color"] += 1
+                if not count_only and counts["Color"] >= 2:
+                    if "Color" not in defs:
+                        defs["Color"] = {"type": "string", "pattern": pat}
+                    node.pop("type", None)
+                    node.pop("pattern", None)
+                    node["$ref"] = "#/$defs/Color"
+            elif isinstance(enum, list) and len(enum) >= 8 and "crowfoot_one" in enum:
+                counts["Arrowhead"] += 1
+                if not count_only and counts["Arrowhead"] >= 2:
+                    if "Arrowhead" not in defs:
+                        defs["Arrowhead"] = {"type": "string", "enum": enum}
+                    node.pop("type", None)
+                    node.pop("enum", None)
+                    node["$ref"] = "#/$defs/Arrowhead"
+        for k, v in list(node.items()):
+            if k in ("$defs", "Color", "Arrowhead"):
+                continue
+            _visit(v, count_only)
+
+    counts = {"Color": 0, "Arrowhead": 0}
+    # Count in properties and $defs subtrees
+    _visit(schema.get("properties"), True)
+    _visit(defs, True)
+    if counts["Color"] >= 2 or counts["Arrowhead"] >= 2:
+        _visit(schema.get("properties"), False)
+        _visit(defs, False)
+        schema["$defs"] = defs
+    return schema
+
+
+def _compact_registered_tool_schemas(mcp: FastMCP) -> None:
+    """Compact parameter JSON schemas across all tools registered on the server."""
+    from fastmcp.tools.function_tool import FunctionTool
+
+    components = getattr(getattr(mcp, "_local_provider", None), "_components", {})
+    for comp in components.values():
+        if isinstance(comp, FunctionTool) and isinstance(comp.parameters, dict):
+            compacted = _compact_schema_node(comp.parameters)
+            comp.parameters = _hoist_repeated_leaf_defs(compacted)
+
+
 def _configure_tool_registration(mcp: FastMCP) -> None:
     """Shared mechanism to strip outputSchema from registered tools."""
     orig_tool = mcp.tool
@@ -45,6 +139,69 @@ def _configure_tool_registration(mcp: FastMCP) -> None:
         return orig_tool(name_or_fn, **kwargs)
 
     mcp.tool = custom_tool  # type: ignore[method-assign]
+
+
+MAX_TOOL_RESPONSE_CHARS = 25_000
+
+
+def _slice_list_to_budget(
+    payload: dict[str, Any],
+    list_container: dict[str, Any],
+    key: str,
+    max_chars: int,
+    base_offset: int = 0,
+) -> dict[str, Any]:
+    items = list_container[key]
+    lo, hi = 0, len(items)
+    best = 0
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        list_container[key] = items[:mid]
+        payload["returned_count"] = mid
+        payload["has_more"] = True
+        payload["next_offset"] = base_offset + mid
+        if len(_compact_json(payload)) <= max_chars:
+            best = mid
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    list_container[key] = items[:best]
+    payload["returned_count"] = best
+    payload["has_more"] = True
+    payload["next_offset"] = base_offset + best
+    return payload
+
+
+def _enforce_char_limit(data: Any, max_chars: int = MAX_TOOL_RESPONSE_CHARS) -> Any:
+    """Cap oversized tool payloads cleanly while preserving pagination and guidance."""
+    raw = _compact_json(data)
+    if len(raw) <= max_chars:
+        return data
+    hint = (
+        f"Response exceeded {max_chars:,} characters; pass a smaller limit, "
+        "use next_offset to paginate, or query mode='find' / mode='summary'."
+    )
+    if isinstance(data, dict):
+        out = dict(data)
+        out["truncated"] = True
+        out["hint"] = hint
+        if isinstance(out.get("elements"), list):
+            return _slice_list_to_budget(out, out, "elements", max_chars, int(out.get("offset", 0) or 0))
+        if isinstance(out.get("matches"), list):
+            return _slice_list_to_budget(out, out, "matches", max_chars, int(out.get("offset", 0) or 0))
+        if isinstance(out.get("document"), dict) and isinstance(out["document"].get("elements"), list):
+            out["document"] = dict(out["document"])
+            return _slice_list_to_budget(out, out["document"], "elements", max_chars, 0)
+        if isinstance(out.get("content"), str):
+            head = out["content"][: max_chars - 300]
+            out["content"] = head
+            return out
+    return {
+        "truncated": True,
+        "original_chars": len(raw),
+        "preview": raw[: max_chars - 250],
+        "hint": hint,
+    }
 
 
 def _report_tool_progress(
@@ -77,7 +234,6 @@ from excalidraw_mcp.contracts import (
     CreateShapeType,
     DeleteResult,
     DiagramFormat,
-    DiagramGuideResult,
     DiagramResult,
     Dimension,
     Direction,
@@ -113,7 +269,6 @@ from excalidraw_mcp.contracts import (
     Roundness,
     RoutingMode,
     SceneName,
-    ShareUrlResult,
     StatusResult,
     StorageAction,
     StorageFormat,
@@ -128,9 +283,11 @@ from excalidraw_mcp.document import MIME_TYPE
 from excalidraw_mcp.service import SceneService
 
 MUTATING = ToolAnnotations(
-    destructiveHint=False, idempotentHint=False, openWorldHint=False
+    readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
 )
-READ_ONLY = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+READ_ONLY = ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
+)
 
 
 def _style_kwargs(
@@ -177,9 +334,11 @@ def create_server(
     ).strip().lower()
     is_full = active_toolset == "full"
     instructions = (
-        "Create and edit Excalidraw diagrams. Use create_shape, create_connector, add_text, "
-        "and add_frame for primitives, or batch_mutate for atomic updates. Use inspect_scene to query "
-        "elements and metrics. Use auto_fix_layout to repair defects, and preview to inspect visuals."
+        "Design, edit, validate, and export human-friendly Excalidraw diagrams. Use add_frame, "
+        "create_shape, create_connector, add_text, or batch_mutate for canvas edits; inspect_scene "
+        "to query elements/metrics; auto_fix_layout and preview to verify layout; scene_storage "
+        "and export_diagram to save or render PNG/SVG. Read excalidraw://guide/{topic} or "
+        "exca-mcp://skills/index for design patterns, and use MCP prompts for guided workflows."
     )
     mcp = FastMCP("Excalidraw MCP", instructions=instructions, version=get_server_version())
     _configure_tool_registration(mcp)
@@ -190,27 +349,27 @@ def create_server(
         except ValueError as exc:
             raise ToolError(str(exc)) from exc
 
-    @mcp.tool(annotations=MUTATING)
+    @mcp.tool(title="Create Shape", annotations=MUTATING)
     def create_shape(
-        type: CreateShapeType,
-        x: Coordinate,
-        y: Coordinate,
-        w: Dimension,
-        h: Dimension | None = None,
-        label: Label = "",
-        frame_id: ElementId | None = None,
-        roundness: Roundness | None = None,
-        strokeColor: Color | None = None,
-        backgroundColor: Color | None = None,
-        fillStyle: FillStyle | None = None,
-        strokeWidth: StrokeWidth | None = None,
-        strokeStyle: StrokeStyle | None = None,
-        opacity: Opacity | None = None,
-        roughness: Roughness | None = None,
-        font_family: FontFamily | None = None,
-        font_size: FontSize | None = None,
+        type: Annotated[CreateShapeType, Field(description="Shape kind.")],
+        x: Annotated[Coordinate, Field(description="Top-left X (px).")],
+        y: Annotated[Coordinate, Field(description="Top-left Y (px).")],
+        w: Annotated[Dimension, Field(description="Width (px).")],
+        h: Annotated[Dimension | None, Field(description="Height (px); defaults to w.")] = None,
+        label: Annotated[Label, Field(description="Centered bound label.")] = "",
+        frame_id: Annotated[ElementId | None, Field(description="Parent frame ID.")] = None,
+        roundness: Annotated[Roundness | None, Field(description="Corner style.")] = None,
+        strokeColor: Annotated[Color | None, Field(description="Border color.")] = None,
+        backgroundColor: Annotated[Color | None, Field(description="Fill color.")] = None,
+        fillStyle: Annotated[FillStyle | None, Field(description="Fill pattern.")] = None,
+        strokeWidth: Annotated[StrokeWidth | None, Field(description="Border width px.")] = None,
+        strokeStyle: Annotated[StrokeStyle | None, Field(description="Line style.")] = None,
+        opacity: Annotated[Opacity | None, Field(description="Alpha 0-100.")] = None,
+        roughness: Annotated[Roughness | None, Field(description="Sketch roughness.")] = None,
+        font_family: Annotated[FontFamily | None, Field(description="Label font ('hand'|'sans'|'code'|ID).")] = None,
+        font_size: Annotated[FontSize | None, Field(description="Label size px.")] = None,
     ) -> dict[str, Any]:
-        """Create a shape (rectangle, ellipse, diamond) with optional label and styling."""
+        """Create a labeled rectangle, ellipse, circle, or diamond; auto-sizes text bounds."""
         shape_type = "ellipse" if type == "circle" else type
         height = h if h is not None else w
         style = _style_kwargs(
@@ -235,32 +394,32 @@ def create_server(
             res_dict["element_id"] = primary_id
         return res_dict
 
-    @mcp.tool(annotations=MUTATING)
+    @mcp.tool(title="Create Connector", annotations=MUTATING)
     def create_connector(
-        source_id: ElementId | None = None,
-        target_id: ElementId | None = None,
-        x: Coordinate | None = None,
-        y: Coordinate | None = None,
-        x2: Coordinate | None = None,
-        y2: Coordinate | None = None,
-        label: Label = "",
-        elbowed: Boolean | None = None,
-        routing_mode: RoutingMode | None = None,
-        source_face: ConnectorFace | None = None,
-        target_face: ConnectorFace | None = None,
-        startArrowhead: Arrowhead | None = None,
-        endArrowhead: Arrowhead | None = None,
-        strokeColor: Color | None = None,
-        backgroundColor: Color | None = None,
-        strokeStyle: StrokeStyle | None = None,
-        strokeWidth: StrokeWidth | None = None,
-        roughness: Roughness | None = None,
-        opacity: Opacity | None = None,
-        roundness: Roundness | None = None,
-        font_family: FontFamily | None = None,
-        font_size: FontSize | None = None,
+        source_id: Annotated[ElementId | None, Field(description="Start shape ID (pairs with target_id).")] = None,
+        target_id: Annotated[ElementId | None, Field(description="End shape ID (pairs with source_id).")] = None,
+        x: Annotated[Coordinate | None, Field(description="Freehand start X.")] = None,
+        y: Annotated[Coordinate | None, Field(description="Freehand start Y.")] = None,
+        x2: Annotated[Coordinate | None, Field(description="Freehand end X.")] = None,
+        y2: Annotated[Coordinate | None, Field(description="Freehand end Y.")] = None,
+        label: Annotated[Label, Field(description="Connector text.")] = "",
+        elbowed: Annotated[Boolean | None, Field(description="True=orthogonal, False=straight, None=auto.")] = None,
+        routing_mode: Annotated[RoutingMode | None, Field(description="Routing strategy.")] = None,
+        source_face: Annotated[ConnectorFace | None, Field(description="Start dock side.")] = None,
+        target_face: Annotated[ConnectorFace | None, Field(description="End dock side.")] = None,
+        startArrowhead: Annotated[Arrowhead | None, Field(description="Start cap.")] = None,
+        endArrowhead: Annotated[Arrowhead | None, Field(description="End cap.")] = None,
+        strokeColor: Annotated[Color | None, Field(description="Line color.")] = None,
+        backgroundColor: Annotated[Color | None, Field(description="Cap fill color.")] = None,
+        strokeStyle: Annotated[StrokeStyle | None, Field(description="Line style.")] = None,
+        strokeWidth: Annotated[StrokeWidth | None, Field(description="Line width px.")] = None,
+        roughness: Annotated[Roughness | None, Field(description="Sketch roughness.")] = None,
+        opacity: Annotated[Opacity | None, Field(description="Alpha 0-100.")] = None,
+        roundness: Annotated[Roundness | None, Field(description="Curve/bend style.")] = None,
+        font_family: Annotated[FontFamily | None, Field(description="Label font.")] = None,
+        font_size: Annotated[FontSize | None, Field(description="Label size px.")] = None,
     ) -> dict[str, Any]:
-        """Create a connector arrow between coordinates or bound shape elements."""
+        """Create a connector bound between shapes (recommended) or between free coordinates."""
         style = _style_kwargs(
             strokeColor=strokeColor,
             backgroundColor=backgroundColor,
@@ -297,23 +456,23 @@ def create_server(
             res_dict["element_id"] = res_dict["arrow_id"]
         return res_dict
 
-    @mcp.tool(annotations=MUTATING)
+    @mcp.tool(title="Add Frame", annotations=MUTATING)
     def add_frame(
-        name: Label,
-        x: Coordinate,
-        y: Coordinate,
-        w: Dimension,
-        h: Dimension,
-        element_ids: list[ElementId] | None = None,
-        strokeColor: Color | None = None,
-        backgroundColor: Color | None = None,
-        fillStyle: FillStyle | None = None,
-        strokeWidth: StrokeWidth | None = None,
-        strokeStyle: StrokeStyle | None = None,
-        opacity: Opacity | None = None,
-        roughness: Roughness | None = None,
+        name: Annotated[Label, Field(description="Frame header title.")],
+        x: Annotated[Coordinate, Field(description="Top-left X (px).")],
+        y: Annotated[Coordinate, Field(description="Top-left Y (px).")],
+        w: Annotated[Dimension, Field(description="Width (px).")],
+        h: Annotated[Dimension, Field(description="Height (px).")],
+        element_ids: Annotated[list[ElementId] | None, Field(description="Element IDs to enclose.")] = None,
+        strokeColor: Annotated[Color | None, Field(description="Border color.")] = None,
+        backgroundColor: Annotated[Color | None, Field(description="Fill color.")] = None,
+        fillStyle: Annotated[FillStyle | None, Field(description="Fill pattern.")] = None,
+        strokeWidth: Annotated[StrokeWidth | None, Field(description="Border width px.")] = None,
+        strokeStyle: Annotated[StrokeStyle | None, Field(description="Border style.")] = None,
+        opacity: Annotated[Opacity | None, Field(description="Alpha 0-100.")] = None,
+        roughness: Annotated[Roughness | None, Field(description="Sketch roughness.")] = None,
     ) -> CreateResult:
-        """Create a frame container, optionally enclosing existing elements."""
+        """Create a frame container, optionally enclosing existing element IDs."""
         style = _style_kwargs(
             strokeColor=strokeColor,
             backgroundColor=backgroundColor,
@@ -335,54 +494,56 @@ def create_server(
         )
 
     @mcp.tool(
+        title="Clear Scene",
         annotations=ToolAnnotations(
-            destructiveHint=True, idempotentHint=True, openWorldHint=False
+            readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False
         ),
     )
     def clear() -> StatusResult:
-        """Clear all elements and state from the active scene."""
+        """Clear all elements and reset the active scene canvas."""
         return invoke(service.clear)
 
     @mcp.tool(
+        title="Delete Element",
         annotations=ToolAnnotations(
-            destructiveHint=True, idempotentHint=False, openWorldHint=False
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False
         ),
     )
-    def delete(element_id: ElementId) -> DeleteResult:
-        """Delete an element and detach surviving connectors."""
+    def delete(
+        element_id: Annotated[ElementId, Field(description="ID of active element to delete.")],
+    ) -> DeleteResult:
+        """Delete an unlocked element and its bound label; detaches surviving connectors."""
         return invoke(service.delete, element_id)
 
-    @mcp.tool(annotations=READ_ONLY)
+    @mcp.tool(title="Inspect Scene", annotations=READ_ONLY)
     def inspect_scene(
-        mode: InspectMode = "summary",
-        element_id: ElementId | None = None,
-        query: str | None = None,
-        type: ElementType | None = None,
-        frame_id: ElementId | None = None,
-        connected_to: ElementId | None = None,
-        include_bound_labels: bool = False,
-        limit: PageLimit = 50,
-        offset: Offset = 0,
-        detailed: Boolean = True,
-        include_raw: Boolean = False,
-        resource_uri: str | None = None,
+        mode: Annotated[InspectMode, Field(description="Query mode.")] = "summary",
+        element_id: Annotated[ElementId | None, Field(description="Target element ID.")] = None,
+        query: Annotated[str | None, Field(description="Text/ID substring (find).")] = None,
+        type: Annotated[ElementType | None, Field(description="Element type filter (find).")] = None,
+        frame_id: Annotated[ElementId | None, Field(description="Frame ID filter (find).")] = None,
+        connected_to: Annotated[ElementId | None, Field(description="Bound ID filter (find).")] = None,
+        include_bound_labels: Annotated[bool, Field(description="Include bound labels (find).")] = False,
+        limit: Annotated[PageLimit, Field(description="Page size 1-200.")] = 50,
+        offset: Annotated[Offset, Field(description="Pagination start offset.")] = 0,
+        detailed: Annotated[Boolean, Field(description="Include bounds/links (describe).")] = True,
+        include_raw: Annotated[Boolean, Field(description="Include raw elements (describe).")] = False,
+        resource_uri: Annotated[str | None, Field(description="Resource URI (mode='resource').")] = None,
     ) -> dict[str, Any]:
-        """Query scene metrics, spatial descriptions, elements, viewport, or server status."""
+        """Read-only inspection of scene metrics, spatial descriptions, elements, search, or resources."""
         if mode == "summary":
-            return invoke(service.get_scene_summary)
+            out = invoke(service.get_scene_summary)
         elif mode == "describe":
             res = invoke(service.describe_scene, detailed=detailed)
-            if not include_raw:
-                return {"summary": res["summary"]}
-            return res
+            out = res if include_raw else {"summary": res["summary"]}
         elif mode == "elements":
-            return invoke(service.get_scene, offset, limit)
+            out = invoke(service.get_scene, offset, limit)
         elif mode == "element":
             if not element_id:
                 raise ToolError("inspect_scene(mode='element') requires element_id parameter.")
-            return invoke(service.get_element, element_id)
+            out = invoke(service.get_element, element_id)
         elif mode == "find":
-            return invoke(
+            out = invoke(
                 service.find_elements,
                 query=query,
                 type=type,
@@ -394,13 +555,13 @@ def create_server(
                 limit=limit,
             )
         elif mode == "viewport":
-            return invoke(service.get_viewport)
+            out = invoke(service.get_viewport)
         elif mode == "live_server":
-            return invoke(service.get_live_server_status)
+            out = invoke(service.get_live_server_status)
         elif mode == "resource":
             if not resource_uri:
                 raise ToolError("inspect_scene(mode='resource') requires resource_uri parameter.")
-            return invoke(
+            out = invoke(
                 service.get_resource,
                 uri=resource_uri,
                 resource_type=None,
@@ -408,19 +569,20 @@ def create_server(
             )
         else:
             raise ToolError(f"Unknown inspect mode: '{mode}'")
+        return _enforce_char_limit(out)
 
-    @mcp.tool(annotations=MUTATING)
+    @mcp.tool(title="Add Standalone Text", annotations=MUTATING)
     def add_text(
-        x: Coordinate,
-        y: Coordinate,
-        content: NonEmptyText,
-        font_size: FontSize = 20,
-        font_family: FontFamily | None = None,
-        frame_id: ElementId | None = None,
-        strokeColor: Color | None = None,
-        opacity: Opacity | None = None,
+        x: Annotated[Coordinate, Field(description="Top-left X (px).")],
+        y: Annotated[Coordinate, Field(description="Top-left Y (px).")],
+        content: Annotated[NonEmptyText, Field(description="Display text.")],
+        font_size: Annotated[FontSize, Field(description="Size in px (8-200).")] = 20,
+        font_family: Annotated[FontFamily | None, Field(description="Font name/ID.")] = None,
+        frame_id: Annotated[ElementId | None, Field(description="Parent frame ID.")] = None,
+        strokeColor: Annotated[Color | None, Field(description="Text color.")] = None,
+        opacity: Annotated[Opacity | None, Field(description="Alpha 0-100.")] = None,
     ) -> CreateResult:
-        """Add standalone text element to the scene."""
+        """Add standalone canvas text (for shape labels, prefer create_shape/update_element)."""
         return invoke(
             service.add_text,
             x,
@@ -433,30 +595,33 @@ def create_server(
         )
 
     @mcp.tool(
-        annotations=ToolAnnotations(destructiveHint=False, idempotentHint=True, openWorldHint=False),
+        title="Update Element",
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
     )
     def update_element(
-        element_id: ElementId,
-        label: Label | None = None,
-        font_family: FontFamily | None = None,
-        font_size: FontSize | None = None,
-        roundness: Roundness | None = None,
-        frame_id: ElementId | None = None,
-        elbowed: Boolean | None = None,
-        routing_mode: RoutingMode | None = None,
-        strokeColor: Color | None = None,
-        backgroundColor: Color | None = None,
-        fillStyle: FillStyle | None = None,
-        strokeWidth: StrokeWidth | None = None,
-        strokeStyle: StrokeStyle | None = None,
-        opacity: Opacity | None = None,
-        roughness: Roughness | None = None,
-        x: Coordinate | None = None,
-        y: Coordinate | None = None,
-        width: Dimension | None = None,
-        height: Dimension | None = None,
+        element_id: Annotated[ElementId, Field(description="Target element ID.")],
+        label: Annotated[Label | None, Field(description="Label text ('' clears).")] = None,
+        font_family: Annotated[FontFamily | None, Field(description="Font name/ID.")] = None,
+        font_size: Annotated[FontSize | None, Field(description="Font size px.")] = None,
+        roundness: Annotated[Roundness | None, Field(description="Corner style.")] = None,
+        frame_id: Annotated[ElementId | None, Field(description="Frame ID ('' detaches).")] = None,
+        elbowed: Annotated[Boolean | None, Field(description="Arrow elbows flag.")] = None,
+        routing_mode: Annotated[RoutingMode | None, Field(description="Arrow routing.")] = None,
+        strokeColor: Annotated[Color | None, Field(description="Border/line color.")] = None,
+        backgroundColor: Annotated[Color | None, Field(description="Fill color.")] = None,
+        fillStyle: Annotated[FillStyle | None, Field(description="Fill pattern.")] = None,
+        strokeWidth: Annotated[StrokeWidth | None, Field(description="Line width px.")] = None,
+        strokeStyle: Annotated[StrokeStyle | None, Field(description="Line style.")] = None,
+        opacity: Annotated[Opacity | None, Field(description="Alpha 0-100.")] = None,
+        roughness: Annotated[Roughness | None, Field(description="Sketch roughness.")] = None,
+        x: Annotated[Coordinate | None, Field(description="New X (px).")] = None,
+        y: Annotated[Coordinate | None, Field(description="New Y (px).")] = None,
+        width: Annotated[Dimension | None, Field(description="New width (>0).")] = None,
+        height: Annotated[Dimension | None, Field(description="New height (>0).")] = None,
     ) -> dict[str, Any]:
-        """Update element position, size, label, or visual styling atomically."""
+        """Atomically move, resize, relabel, reroute, or restyle an element."""
         return invoke(
             service.update_element,
             element_id,
@@ -480,27 +645,37 @@ def create_server(
             height=height,
         )
 
-    @mcp.tool(annotations=MUTATING)
+    @mcp.tool(
+        title="Batch Mutate Scene",
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False
+        ),
+    )
     def batch_mutate(
-        operations: list[BatchOperation],
+        operations: Annotated[list[BatchOperation], Field(description="Ordered mutation list executed atomically as one undoable revision.")],
     ) -> BatchResult:
-        """Atomically execute a batch of canvas mutations in a single revision step."""
+        """Execute up to 500 element/frame/connector/layout operations atomically using client_id refs."""
         return invoke(
             service.batch_mutate,
             [op.model_dump(exclude_none=True) if hasattr(op, "model_dump") else op for op in operations],
         )
 
-    @mcp.tool(annotations=MUTATING)
+    @mcp.tool(
+        title="Auto Fix Layout",
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
+    )
     def auto_fix_layout(
-        name: SceneName | None = None,
-        dry_run: Boolean = False,
-        repair_scope: RepairScope = "all",
-        aggressiveness: Aggressiveness = "balanced",
-        min_gap: MinGap = 30.0,
-        verbose: Boolean = False,
+        name: Annotated[SceneName | None, Field(description="Saved scene name to repair.")] = None,
+        dry_run: Annotated[Boolean, Field(description="Report defects without mutating.")] = False,
+        repair_scope: Annotated[RepairScope, Field(description="Defect scope filter.")] = "all",
+        aggressiveness: Annotated[Aggressiveness, Field(description="Expansion intensity.")] = "balanced",
+        min_gap: Annotated[MinGap, Field(description="Sibling gap target (px).")] = 30.0,
+        verbose: Annotated[Boolean, Field(description="Return full issue details.")] = False,
         ctx: Context | None = None,
     ) -> dict[str, Any]:
-        """Diagnose and automatically repair layout defects with rollback safety."""
+        """Diagnose and repair overlaps, clipped text, frame containment, and arrow routing safely."""
         def sync_progress(phase: int, total: int, msg: str):
             if ctx:
                 try:
@@ -543,10 +718,13 @@ def create_server(
         return res
 
     @mcp.tool(
-        annotations=ToolAnnotations(destructiveHint=True, openWorldHint=False),
+        title="Undo Last Mutation",
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False
+        ),
     )
     def undo() -> UndoResult:
-        """Restore the scene before the most recent successful mutation."""
+        """Restore the active scene to the state before the latest mutation."""
         return invoke(service.undo)
 
     @mcp.resource("excalidraw://active/scene.json", mime_type=MIME_TYPE)
@@ -575,8 +753,10 @@ def create_server(
         return json.dumps(invoke(service.list_fonts))
 
     @mcp.resource("excalidraw://guide/{topic}", mime_type="text/markdown")
-    def diagram_guide_resource(topic: str) -> str:
+    def diagram_guide_resource(topic: str) -> Any:
         """Read diagram guidelines for layout, spacing, colors, typography, and arrows."""
+        from fastmcp.resources import ResourceContent, ResourceResult
+
         res = invoke(service.read_diagram_guide, topic=topic)
         guide = res.get("guide", {})
 
@@ -607,23 +787,26 @@ def create_server(
 
         if isinstance(guide, dict):
             if "title" in guide:
-                return "\n".join(_render_topic(guide, heading_level=1)).strip()
-            lines = ["# Diagram Design Guide\n"]
-            for t_name, t_val in guide.items():
-                if isinstance(t_val, dict):
-                    lines.extend(_render_topic(t_val, heading_level=2))
-            return "\n".join(lines).strip()
-        return str(guide)
+                text_out = "\n".join(_render_topic(guide, heading_level=1)).strip()
+            else:
+                lines = ["# Diagram Design Guide\n"]
+                for t_name, t_val in guide.items():
+                    if isinstance(t_val, dict):
+                        lines.extend(_render_topic(t_val, heading_level=2))
+                text_out = "\n".join(lines).strip()
+        else:
+            text_out = str(guide)
+        return ResourceResult([ResourceContent(content=text_out, mime_type="text/markdown")])
 
-    @mcp.tool(annotations=READ_ONLY)
+    @mcp.tool(title="Preview Canvas Image", annotations=READ_ONLY)
     def preview(
-        scale: PreviewScale = 1.0,
-        padding: PreviewPadding = 40,
-        background: Boolean = True,
-        max_dimension: PreviewMaxDimension = 1568,
-        format: PreviewFormat = "png",
+        scale: Annotated[PreviewScale, Field(description="Scale factor 0.25-4.0.")] = 1.0,
+        padding: Annotated[PreviewPadding, Field(description="Margin around content (px).")] = 40,
+        background: Annotated[Boolean, Field(description="Include canvas fill.")] = True,
+        max_dimension: Annotated[PreviewMaxDimension, Field(description="Max side px (50-4096).")] = 1568,
+        format: Annotated[PreviewFormat, Field(description="Output image format.")] = "png",
     ) -> Image:
-        """Render an inline image preview of the active Excalidraw canvas."""
+        """Render an inline PNG or JPEG preview of the active scene for visual verification."""
         data = invoke(
             service.preview,
             scale=scale,
@@ -666,83 +849,90 @@ def create_server(
 
         return Image(data=data, format=fmt)
 
-    if is_full:
-        @mcp.tool(
-            annotations=ToolAnnotations(destructiveHint=True, openWorldHint=True),
-        )
-        def scene_storage(
-            action: StorageAction = "save",
-            name: SceneName | None = None,
-            overwrite: Boolean = False,
-            data: str | None = None,
-            mode: Literal["replace", "merge"] = "replace",
-            offset_x: Coordinate = 0.0,
-            offset_y: Coordinate = 0.0,
-            format: StorageFormat = "excalidraw",
-            directory: str | None = None,
-        ) -> Any:
-            """Save, load, list, export, or import diagram scenes."""
-            if action == "save":
-                if not name:
-                    raise ToolError("scene_storage(action='save') requires name parameter.")
-                if format == "obsidian":
-                    return invoke(service.export_obsidian, name, directory=directory, overwrite=overwrite)
-                return invoke(service.save, name, overwrite=overwrite)
-            elif action == "load":
-                if not name:
-                    raise ToolError("scene_storage(action='load') requires name parameter.")
-                return invoke(service.load, name)
-            elif action == "list":
-                return invoke(service.list_saved_scenes)
-            elif action == "export":
-                if format == "obsidian":
-                    payload = invoke(service.export_scene, format="obsidian")
-                    snapshot_id = sha256(payload.encode("utf-8")).hexdigest()
-                    return EmbeddedResource(
-                        type="resource",
-                        resource=TextResourceContents(
-                            uri=AnyUrl(f"excalidraw://export/{snapshot_id}/scene.excalidraw.md"),
-                            mimeType="text/markdown",
-                            text=payload,
-                        ),
-                    )
-                payload = invoke(service.export_scene)
+    @mcp.tool(
+        title="Scene Storage & Sharing",
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
+        ),
+    )
+    def scene_storage(
+        action: Annotated[StorageAction, Field(description="Storage action.")] = "save",
+        name: Annotated[SceneName | None, Field(description="Scene base name.")] = None,
+        overwrite: Annotated[Boolean, Field(description="Overwrite existing saved file.")] = False,
+        data: Annotated[str | None, Field(description="Raw JSON/Markdown to import.")] = None,
+        mode: Annotated[Literal["replace", "merge"], Field(description="Import merge mode.")] = "replace",
+        offset_x: Annotated[Coordinate, Field(description="Merge X offset.")] = 0.0,
+        offset_y: Annotated[Coordinate, Field(description="Merge Y offset.")] = 0.0,
+        format: Annotated[StorageFormat, Field(description="File format.")] = "excalidraw",
+        directory: Annotated[str | None, Field(description="Workspace dir (obsidian save).")] = None,
+    ) -> Any:
+        """Save, load, list, export, import, or generate shareable URLs for diagrams."""
+        if action == "save":
+            if not name:
+                raise ToolError("scene_storage(action='save') requires name parameter.")
+            if format == "obsidian":
+                return invoke(service.export_obsidian, name, directory=directory, overwrite=overwrite)
+            return invoke(service.save, name, overwrite=overwrite)
+        elif action == "load":
+            if not name:
+                raise ToolError("scene_storage(action='load') requires name parameter.")
+            return invoke(service.load, name)
+        elif action == "list":
+            return invoke(service.list_saved_scenes)
+        elif action == "export":
+            if format == "obsidian":
+                payload = invoke(service.export_scene, format="obsidian")
                 snapshot_id = sha256(payload.encode("utf-8")).hexdigest()
                 return EmbeddedResource(
                     type="resource",
                     resource=TextResourceContents(
-                        uri=AnyUrl(f"excalidraw://export/{snapshot_id}/scene.excalidraw"),
-                        mimeType=MIME_TYPE,
+                        uri=AnyUrl(f"excalidraw://export/{snapshot_id}/scene.excalidraw.md"),
+                        mimeType="text/markdown",
                         text=payload,
                     ),
                 )
-            elif action == "import":
-                if not data:
-                    raise ToolError("scene_storage(action='import') requires data parameter.")
-                return invoke(
-                    service.import_scene,
-                    data=data,
-                    mode=mode,
-                    offset_x=offset_x,
-                    offset_y=offset_y,
-                )
-            elif action == "share_url":
-                return invoke(service.export_to_excalidraw_url, name=name)
-            else:
-                raise ToolError(f"Unsupported storage action: {action}")
+            payload = invoke(service.export_scene)
+            snapshot_id = sha256(payload.encode("utf-8")).hexdigest()
+            return EmbeddedResource(
+                type="resource",
+                resource=TextResourceContents(
+                    uri=AnyUrl(f"excalidraw://export/{snapshot_id}/scene.excalidraw"),
+                    mimeType=MIME_TYPE,
+                    text=payload,
+                ),
+            )
+        elif action == "import":
+            if not data:
+                raise ToolError("scene_storage(action='import') requires data parameter.")
+            return invoke(
+                service.import_scene,
+                data=data,
+                mode=mode,
+                offset_x=offset_x,
+                offset_y=offset_y,
+            )
+        elif action == "share_url":
+            return invoke(service.export_to_excalidraw_url, name=name)
+        else:
+            raise ToolError(f"Unsupported storage action: {action}")
 
-        @mcp.tool(
-            annotations=ToolAnnotations(destructiveHint=False, openWorldHint=False),
-        )
-        def export_png(
-            name: SceneName,
-            directory: str | None = None,
-            scale: PreviewScale = 1.0,
-            padding: PreviewPadding = 40,
-            background: Boolean = True,
-            overwrite: Boolean = False,
-        ) -> PngExportResult:
-            """Export active scene to a PNG image file."""
+    @mcp.tool(
+        title="Export Diagram Image",
+        annotations=ToolAnnotations(
+            readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
+        ),
+    )
+    def export_diagram(
+        name: Annotated[SceneName, Field(description="Output base filename.")],
+        format: Annotated[Literal["png", "svg"], Field(description="Output format.")] = "png",
+        directory: Annotated[str | None, Field(description="Workspace output dir.")] = None,
+        scale: Annotated[PreviewScale, Field(description="PNG scale (0.25-4.0).")] = 1.0,
+        padding: Annotated[PreviewPadding, Field(description="Canvas margin (px).")] = 40,
+        background: Annotated[Boolean, Field(description="Include background fill.")] = True,
+        overwrite: Annotated[Boolean, Field(description="Overwrite existing file.")] = False,
+    ) -> PngExportResult | SvgExportResult:
+        """Export the active scene to a standalone PNG or SVG image file on disk."""
+        if format == "png":
             return invoke(
                 service.export_png,
                 name=name,
@@ -752,18 +942,7 @@ def create_server(
                 background=background,
                 overwrite=overwrite,
             )
-
-        @mcp.tool(
-            annotations=ToolAnnotations(destructiveHint=False, openWorldHint=False),
-        )
-        def export_svg(
-            name: SceneName,
-            directory: str | None = None,
-            padding: PreviewPadding = 40,
-            background: Boolean = True,
-            overwrite: Boolean = False,
-        ) -> SvgExportResult:
-            """Export active scene to a standalone vector SVG file."""
+        elif format == "svg":
             return invoke(
                 service.export_svg,
                 name=name,
@@ -772,36 +951,41 @@ def create_server(
                 background=background,
                 overwrite=overwrite,
             )
+        raise ToolError(f"Unsupported export format '{format}'. Use 'png' or 'svg'.")
 
+    if is_full:
         @mcp.tool(
-            annotations=ToolAnnotations(destructiveHint=True, openWorldHint=False),
+            title="Generate Diagram",
+            annotations=ToolAnnotations(
+                readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=False
+            ),
         )
         def generate_diagram(
-            format: DiagramFormat = "mermaid",
-            mermaid_code: str | None = None,
-            prompt: str | None = None,
-            nodes: list[GraphNode] | None = None,
-            edges: list[GraphEdge] | None = None,
-            clusters: list[GraphCluster] | None = None,
-            layout: LayoutType = "layered",
-            direction: Direction | None = None,
-            elbowed: Boolean | None = None,
-            routing_mode: RoutingMode | None = None,
-            roundness: Roundness | None = None,
-            font_family: FontFamily | None = None,
-            font_size: FontSize | None = None,
-            cycle_fallback: Boolean = False,
-            expected_revision: int | None = None,
-            strokeColor: Color | None = None,
-            backgroundColor: Color | None = None,
-            fillStyle: FillStyle | None = None,
-            strokeWidth: StrokeWidth | None = None,
-            strokeStyle: StrokeStyle | None = None,
-            opacity: Opacity | None = None,
-            roughness: Roughness | None = None,
+            format: Annotated[DiagramFormat, Field(description="Input syntax format.")] = "mermaid",
+            mermaid_code: Annotated[str | None, Field(description="Mermaid flowchart/graph code.")] = None,
+            prompt: Annotated[str | None, Field(description="Architecture DSL string.")] = None,
+            nodes: Annotated[list[GraphNode] | None, Field(description="Graph node specs.")] = None,
+            edges: Annotated[list[GraphEdge] | None, Field(description="Directed graph edges.")] = None,
+            clusters: Annotated[list[GraphCluster] | None, Field(description="Frame clusters.")] = None,
+            layout: Annotated[LayoutType, Field(description="Layout mode.")] = "layered",
+            direction: Annotated[Direction | None, Field(description="Flow direction.")] = None,
+            elbowed: Annotated[Boolean | None, Field(description="Orthogonal edges.")] = None,
+            routing_mode: Annotated[RoutingMode | None, Field(description="Routing strategy.")] = None,
+            roundness: Annotated[Roundness | None, Field(description="Corner style.")] = None,
+            font_family: Annotated[FontFamily | None, Field(description="Label font.")] = None,
+            font_size: Annotated[FontSize | None, Field(description="Font size px.")] = None,
+            cycle_fallback: Annotated[Boolean, Field(description="Break graph cycles.")] = False,
+            expected_revision: Annotated[int | None, Field(description="Concurrency revision.")] = None,
+            strokeColor: Annotated[Color | None, Field(description="Border color.")] = None,
+            backgroundColor: Annotated[Color | None, Field(description="Fill color.")] = None,
+            fillStyle: Annotated[FillStyle | None, Field(description="Fill pattern.")] = None,
+            strokeWidth: Annotated[StrokeWidth | None, Field(description="Border width px.")] = None,
+            strokeStyle: Annotated[StrokeStyle | None, Field(description="Border style.")] = None,
+            opacity: Annotated[Opacity | None, Field(description="Alpha 0-100.")] = None,
+            roughness: Annotated[Roughness | None, Field(description="Sketch roughness.")] = None,
             ctx: Context | None = None,
         ) -> DiagramResult:
-            """Generate diagrams from Mermaid syntax, architecture text prompts, or graphs (replaces active scene)."""
+            """Generate a diagram from Mermaid, architecture shorthand, or graph specs (replaces active scene)."""
             _report_tool_progress(ctx, 10, 100, f"Initializing diagram generation for format='{format}'")
             style = _style_kwargs(
                 strokeColor=strokeColor,
@@ -866,16 +1050,19 @@ def create_server(
 
     if is_full:
         @mcp.tool(
-            annotations=ToolAnnotations(idempotentHint=False, openWorldHint=False),
+            title="Manage Element State",
+            annotations=ToolAnnotations(
+                readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
+            ),
         )
         def manage_element_state(
-            element_ids: list[ElementId] | None = None,
-            action: ElementStateAction = "lock",
-            group_id: str | None = None,
-            offset_x: Coordinate = 20.0,
-            offset_y: Coordinate = 20.0,
+            element_ids: Annotated[list[ElementId] | None, Field(description="Target element IDs.")] = None,
+            action: Annotated[ElementStateAction, Field(description="State action.")] = "lock",
+            group_id: Annotated[str | None, Field(description="Group ID (ungroup).")] = None,
+            offset_x: Annotated[Coordinate, Field(description="Duplicate X offset.")] = 20.0,
+            offset_y: Annotated[Coordinate, Field(description="Duplicate Y offset.")] = 20.0,
         ) -> Any:
-            """Lock, unlock, group, ungroup, or duplicate canvas elements."""
+            """Lock, unlock, group, ungroup, or duplicate active elements."""
             if action == "lock":
                 return invoke(service.set_element_locked, element_ids or [], locked=True)
             elif action == "unlock":
@@ -891,17 +1078,20 @@ def create_server(
 
     if is_full:
         @mcp.tool(
-            annotations=ToolAnnotations(destructiveHint=False, idempotentHint=True, openWorldHint=False),
+            title="Set Canvas Viewport",
+            annotations=ToolAnnotations(
+                readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=False
+            ),
         )
         def set_viewport(
-            scroll_x: Coordinate | None = None,
-            scroll_y: Coordinate | None = None,
-            zoom: Zoom | None = None,
-            background_color: Color | None = None,
-            focus_element_ids: list[ElementId] | None = None,
-            padding: PreviewPadding = 50,
+            scroll_x: Annotated[Coordinate | None, Field(description="Horizontal scroll offset.")] = None,
+            scroll_y: Annotated[Coordinate | None, Field(description="Vertical scroll offset.")] = None,
+            zoom: Annotated[Zoom | None, Field(description="Zoom factor 0.01-50.")] = None,
+            background_color: Annotated[Color | None, Field(description="Canvas background color.")] = None,
+            focus_element_ids: Annotated[list[ElementId] | None, Field(description="Element IDs to frame.")] = None,
+            padding: Annotated[PreviewPadding, Field(description="Focus padding (px).")] = 50,
         ) -> ViewportResult | FocusResult:
-            """Configure viewport scroll, zoom, background color, or focus on elements."""
+            """Configure viewport scroll, zoom, canvas background color, or focus framing."""
             return invoke(
                 service.set_viewport,
                 scroll_x=scroll_x,
@@ -914,27 +1104,17 @@ def create_server(
 
     if is_full:
         @mcp.tool(
-            annotations=ToolAnnotations(destructiveHint=False, openWorldHint=True),
-        )
-        def export_to_excalidraw_url(name: SceneName | None = None) -> ShareUrlResult:
-            """Publish scene to excalidraw.com and return a shareable URL."""
-            return invoke(service.export_to_excalidraw_url, name=name)
-
-    if is_full:
-        @mcp.tool(annotations=READ_ONLY)
-        def read_diagram_guide(topic: str | None = None) -> DiagramGuideResult:
-            """Read design guidelines for layout, typography, colors, and readability."""
-            return invoke(service.read_diagram_guide, topic=topic)
-
-        @mcp.tool(
-            annotations=ToolAnnotations(idempotentHint=True, openWorldHint=True),
+            title="Control Live Canvas Server",
+            annotations=ToolAnnotations(
+                readOnlyHint=False, destructiveHint=False, idempotentHint=True, openWorldHint=True
+            ),
         )
         def live_server(
-            action: LiveServerAction = "start",
-            host: str = "127.0.0.1",
-            port: Port = 8080,
+            action: Annotated[LiveServerAction, Field(description="Server action.")] = "start",
+            host: Annotated[str, Field(description="Bind host address.")] = "127.0.0.1",
+            port: Annotated[Port, Field(description="TCP listen port.")] = 8080,
         ) -> LiveServerResult:
-            """Start or stop the background browser live canvas synchronization server."""
+            """Start or stop the live browser WebSocket canvas preview server."""
             if action == "start":
                 return invoke(service.start_live_server, host=host, port=port)
             elif action == "stop":
@@ -954,8 +1134,7 @@ def create_server(
             "active_sessions": service.list_sessions(),
             "available_toolsets": ["core", "full"],
             "server_version": get_server_version(),
-            # Measured schema savings: core (27 tools / ~7,940 tokens) vs full (43 tools / ~14,376 tokens) -> ~45.2% token savings
-            "tool_count": 21 if is_full else 12,
+            "tool_count": 18 if is_full else 14,
             "capabilities": {
                 "generators": (
                     ["mermaid", "architecture_dsl", "sugiyama_graph"] if is_full else []
@@ -963,15 +1142,10 @@ def create_server(
                 "export": ["png", "svg", "excalidraw_json", "obsidian_markdown"],
                 "repair": "5-phase topological auto_fix_layout with rollback",
                 "full_only_features": [
-                    "scene_storage",
-                    "export_png",
-                    "export_svg",
                     "generate_diagram",
                     "manage_element_state",
                     "set_viewport",
                     "live_server",
-                    "export_to_excalidraw_url",
-                    "read_diagram_guide",
                 ],
             },
             "config": {
@@ -986,6 +1160,8 @@ def create_server(
     from .skills import register_skills_mcp
 
     register_skills_mcp(mcp)
+
+    _compact_registered_tool_schemas(mcp)
 
     @mcp.custom_route("/health", methods=["GET"])
     async def health_check(request: Any) -> Any:

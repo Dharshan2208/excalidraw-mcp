@@ -1,8 +1,6 @@
 # MCP Tools Reference
 
-> **BREAKING CHANGE (v0.3.0)**: Tool surface has been rationalized from 48 legacy tools to **12 tools in the default `core` profile** and **21 tools in the `full` profile**, reducing schema token overhead by over 50%.
-> - **`CORE` Toolset (12 tools, Default)**: The essential generation, editing, inspection, validation, batch mutation, and preview surface for autonomous AI coding agents.
-> - **`FULL` Toolset (21 tools)**: Adds persistent diagram file storage (`scene_storage`), high-resolution disk export (`export_png`, `export_svg`), advanced generators (`generate_diagram`), element locking and grouping (`manage_element_state`), camera viewport framing (`set_viewport`), background live WebSocket server (`live_server`), client-side encrypted sharing (`export_to_excalidraw_url`), and design guidelines (`read_diagram_guide`).
+> **Toolsets**: Default **`core` profile exposes 14 tools** covering construction, editing, inspection, layout repair, preview, scene persistence/sharing, and PNG/SVG disk export. **`EXCALIDRAW_TOOLSET=full` exposes 18 tools**, adding high-level generators (`generate_diagram`), locking/grouping/duplication (`manage_element_state`), viewport framing (`set_viewport`), and browser live sync (`live_server`).
 >
 > To enable the `FULL` toolset, configure the environment variable:
 > ```bash
@@ -10,13 +8,13 @@
 > ```
 > For migrating existing workflows from v0.2.x, see [docs/migration_v030.md](migration_v030.md).
 
-All tools feature strictly typed Pydantic parameters, stripped `outputSchema` overhead, minified compact JSON response serialization, and explicit MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`).
+All tools feature strictly typed Pydantic parameters with descriptions, flattened schemas, stripped `outputSchema` overhead, minified compact JSON response serialization, explicit titles, and complete MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
 
 ---
 
-## 1. Core Profile Tools (12 Tools — Default)
+## 1. Core Profile Tools (14 Tools — Default)
 
-The default `core` toolset contains all capabilities required to construct, connect, inspect, repair, and preview Excalidraw diagrams.
+The default `core` toolset contains all capabilities required to construct, connect, inspect, repair, preview, save, share, and export Excalidraw diagrams.
 
 | Tool | Profile | Safety Annotations | Inputs Summary | Description |
 |---|---|---|---|---|
@@ -32,24 +30,21 @@ The default `core` toolset contains all capabilities required to construct, conn
 | `auto_fix_layout` | **CORE** | Mutating, Idempotent | `dry_run: bool = False`<br>`repair_scope: "all" \| "overlaps" \| "connectors" \| "containment" \| "text" \| "spacing" = "all"`<br>`aggressiveness: "gentle" \| "balanced" \| "aggressive" = "balanced"`<br>`min_gap: float = 30.0`<br>`verbose: bool = False`<br>`name: str = None` | Five-phase topological layout diagnostic and repair engine with automatic regression rollback. Slim summary returned by default. |
 | `undo` | **CORE** | Mutating | None | Reverts the canvas to the state immediately preceding the latest mutation using the in-memory undo stack. |
 | `preview` | **CORE** | Read-Only | `scale: float = 1.0`<br>`padding: int = 40`<br>`background: bool = True`<br>`max_dimension: int = 1568`<br>`format: "png" \| "jpeg" = "png"` | Renders an inline image preview directly into LLM turns. Caps maximum dimension maintaining aspect ratio (default 1568px) and supports PNG or JPEG output. |
+| `scene_storage` | **CORE** | Destructive | `action: "save" \| "load" \| "list" \| "export" \| "import" \| "share_url"`<br>`name: str = None, overwrite: bool = False`<br>`data: str = None, mode: "replace" \| "merge" = "replace"`<br>`format: "excalidraw" \| "obsidian" = "excalidraw", directory: str = None` | Consolidated scene persistence: atomically saves, loads, lists, exports, or imports native `.excalidraw` JSON and Obsidian Excalidraw plugin `.excalidraw.md` documents, or generates an encrypted shareable link. |
+| `export_diagram` | **CORE** | Idempotent | `name: str, format: "png" \| "svg" = "png"`<br>`directory: str = None, scale: float = 1.0`<br>`padding: int = 40, background: bool = True, overwrite: bool = False` | Headless renderer exporting the active scene to a standalone PNG raster or SVG vector file on disk. |
 
 ---
 
-## 2. Full Profile Tools (9 Additional Tools — 21 Total)
+## 2. Full Profile Tools (4 Additional Tools — 18 Total)
 
-The `full` profile includes all 12 core tools plus 9 advanced management, generation, and persistence tools.
+The `full` profile includes all 14 core tools plus 4 advanced generation, element state, camera viewport, and live browser sync tools.
 
 | Tool | Profile | Safety Annotations | Inputs Summary | Description |
 |---|---|---|---|---|
-| `scene_storage` | FULL | Destructive | `action: "save" \| "load" \| "list" \| "export" \| "import" \| "share_url"`<br>`name: str = None, overwrite: bool = False`<br>`data: str = None, mode: "replace" \| "merge" = "replace"`<br>`format: "excalidraw" \| "obsidian" = "excalidraw", directory: str = None` | Consolidated scene persistence: atomically saves, loads, lists, exports, or imports native `.excalidraw` JSON and Obsidian Excalidraw plugin `.excalidraw.md` documents, or generates an encrypted shareable link. |
-| `export_png` | FULL | Read-Only, Idempotent | `name: str`<br>`directory: str = None`<br>`scale: float = 1.0, padding: int = 40`<br>`background: bool = True, overwrite: bool = False` | Headless rasterization exporting the active scene to a high-resolution PNG file on server disk. |
-| `export_svg` | FULL | Read-Only, Idempotent | `name: str`<br>`directory: str = None`<br>`padding: int = 40`<br>`background: bool = True, overwrite: bool = False` | Headless vector export rendering the active scene to a clean, scalable SVG file on server disk. |
-| `generate_diagram` | FULL | Destructive | `format: "mermaid" \| "architecture" \| "graph"`<br>`mermaid_code: str = None`<br>`prompt: str = None`<br>`nodes: list[GraphNode] = None, edges: list[GraphEdge] = None`<br>Layout controls (`direction`, `elbowed`, `roundness`, etc.) | Unified generator: builds diagrams from Mermaid syntax, rapid shorthand architecture strings, or structured Sugiyama node/edge graphs with automatic frame clustering. |
-| `manage_element_state` | FULL | Mutating, Idempotent | `action: "lock" \| "unlock" \| "group" \| "ungroup" \| "duplicate"`<br>`element_ids: list[str] = None`<br>`group_id: str = None`<br>`offset_x: float = 20.0, offset_y: float = 20.0` | Unified management of element lock protection, logical grouping/ungrouping, and spatial duplication with relationship remapping. |
+| `generate_diagram` | FULL | Destructive | `format: "mermaid" \| "architecture" \| "graph"`<br>`mermaid_code: str = None`<br>`prompt: str = None`<br>`nodes: list[GraphNode] = None, edges: list[GraphEdge] = None`<br>Layout controls (`direction`, `elbowed`, `roundness`, etc.) | Unified generator: builds diagrams from Mermaid flowchart/graph syntax, shorthand architecture strings, or structured Sugiyama node/edge graphs with automatic frame clustering. |
+| `manage_element_state` | FULL | Mutating | `action: "lock" \| "unlock" \| "group" \| "ungroup" \| "duplicate"`<br>`element_ids: list[str] = None`<br>`group_id: str = None`<br>`offset_x: float = 20.0, offset_y: float = 20.0` | Unified management of element lock protection, logical grouping/ungrouping, and spatial duplication with relationship remapping. |
 | `set_viewport` | FULL | Mutating, Idempotent | `scroll_x: float = None, scroll_y: float = None`<br>`zoom: float = None, background_color: str = None`<br>`focus_element_ids: list[str] = None, padding: int = 50` | Sets camera scroll coordinates, zoom level, background canvas color, or automatically calculates bounding box framing on specified elements. |
 | `live_server` | FULL | Idempotent, Open-World | `action: "start" \| "stop"`<br>`host: str = "127.0.0.1", port: int = 8080` | Starts or stops the background WebSocket-enabled live canvas visualizer for real-time browser synchronization. |
-| `export_to_excalidraw_url` | FULL | Read-Only, Open-World | `name: str = None` | Publishes the scene to excalidraw.com using 128-bit client-side AES-GCM encryption and returns a shareable link. |
-| `read_diagram_guide` | FULL | Read-Only | `topic: str = None` (`layout`, `colors`, `typography`, `grouping`, `arrows`, `spacing`, `readability`) | Returns practical diagram design guidelines covering 60-30-10 color rules, spacing, and readability. Prefer reading resource `excalidraw://guide/{topic}`. |
 
 ---
 
@@ -62,11 +57,12 @@ Resources allow clients and models to discover metadata, documentation, and save
 | `excalidraw://active/scene.json` | `application/vnd.excalidraw+json` | In-memory JSON snapshot of the active canvas document, readable without consuming tool execution turns. |
 | `excalidraw://active` | `application/vnd.excalidraw+json` | Canonical alias URI for the active canvas scene state. |
 | `excalidraw://fonts` | `application/json` | Discovers available system fonts, Excalifont paths, and semantic font family categories (`sans-serif`, `monospace`, `handwriting`). |
-| `excalidraw://guide/{topic}` | `text/markdown` | Parameterized design guide returning markdown principles and recommendations for `layout`, `colors`, `typography`, `grouping`, `arrows`, and `spacing`. |
+| `excalidraw://guide/{topic}` | `text/markdown` | Parameterized design guide returning markdown principles and structured rules for `layout`, `colors`, `typography`, `grouping`, `arrows`, `spacing`, and `readability`. |
 | `excalidraw://capabilities` | `application/json` | Active server metadata, toolset configuration (`core` vs `full`), tool counts, and storage paths. |
 | `excalidraw://scenes/{name}.excalidraw` | `application/vnd.excalidraw+json` | Reads a saved scene directly from storage without changing the active working canvas. |
 | `exca-mcp://skills/index` | `application/json` | Index of all bundled AI agent skills and reference guides. |
-| `exca-mcp://skills/{name}` | `text/markdown` | Full content of a specific packaged agent skill. |
+| `exca-mcp://skills/{name}` | `text/markdown` | URI template returning the `SKILL.md` guide for a packaged agent skill. |
+| `exca-mcp://skills/{name}/references/{ref}` | `text/markdown` | URI template returning a bundled reference document under a skill. |
 
 ---
 

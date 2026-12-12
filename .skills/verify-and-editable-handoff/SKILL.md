@@ -14,8 +14,8 @@ Run a dry-run audit first to spot overlaps, spacing gaps `< min_gap`, overflowin
 auto_fix_layout(dry_run=True, repair_scope="all", min_gap=30.0)
 ```
 Valid arguments:
-- `repair_scope`: `"all"` | `"overlaps"` | `"frames"` | `"connectors"` | `"text"`
-- `aggressiveness`: `"gentle"` | `"balanced"` | `"thorough"`
+- `repair_scope`: `"all"` | `"overlaps"` | `"connectors"` | `"containment"` | `"text"` | `"spacing"`
+- `aggressiveness`: `"gentle"` | `"balanced"` | `"aggressive"`
 
 If defects are reported (`status != "no_changes_needed"`), run repair:
 ```json
@@ -42,13 +42,17 @@ Call `inspect_scene(mode="elements", limit=200)` (or `mode="describe"`) and conf
 2. **Bound Text**: Shape and arrow labels carry `containerId` pointing to their host element rather than floating loose.
 3. **Unlocked Elements**: Elements have `locked: false` unless explicitly requested otherwise.
 
-## Step 4: Save & Export
+## Step 4: Save & Export (`core` & `full`)
 
-**Note on `EXCALIDRAW_TOOLSET`**:
-- With **`EXCALIDRAW_TOOLSET=full`**:
-  1. Native editable file: `scene_storage(action="save", name="<diagram-name>", overwrite=True)` (and optionally `format="obsidian"` or `action="share_url"` only when user requests upload/sharing).
-  2. High-res image: `export_png(name="<diagram-name>", directory="docs", scale=2.0, overwrite=True)` and/or `export_svg(...)`.
-- In default **`core` mode** (`scene_storage` / `export_png` / `export_svg` are full-only):
-  1. Use `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")` to obtain the validated `.excalidraw` JSON and inform the user if they want PNG/SVG/file saving enabled (`EXCALIDRAW_TOOLSET=full`), or write/deliver only if appropriate to the workspace request.
+1. Native editable snapshot (`scene_storage` is available in default `core` mode):
+   ```json
+   scene_storage(action="save", name="<diagram-name>", overwrite=True)
+   ```
+   (Pass `format="obsidian"` for `.excalidraw.md` or `action="share_url"` only when the user asks to share online.)
+2. High-resolution PNG or vector SVG:
+   ```json
+   export_diagram(name="<diagram-name>", format="png", directory="docs", scale=2.0, overwrite=True)
+   ```
+   (Switch `format="svg"` for resolution-independent vector output.)
 
 Complete every item in [references/delivery-checklist.md](references/delivery-checklist.md) before reporting completion.

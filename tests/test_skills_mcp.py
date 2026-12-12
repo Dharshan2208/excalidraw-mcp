@@ -23,21 +23,16 @@ class SkillsMCPTests(unittest.IsolatedAsyncioTestCase):
         self.server = create_server()
 
     async def test_mcp_resources_listing(self):
-        """Verify that all skills and reference documents are registered as discoverable resources."""
+        """Verify that skills index and URI templates are registered as discoverable resources."""
         resources = await self.server.list_resources()
         uris = {str(r.uri) for r in resources}
+        templates = await self.server.list_resource_templates()
+        template_uris = {str(t.uri_template) for t in templates}
 
-        # Index
+        # Static index + URI templates for skills and references
         self.assertIn("exca-mcp://skills/index", uris)
-
-        # All six skills
-        for name in EXPECTED_SKILLS:
-            self.assertIn(f"exca-mcp://skills/{name}", uris)
-
-        # All reference documents
-        for skill_name, refs in EXPECTED_REFERENCES.items():
-            for ref in refs:
-                self.assertIn(f"exca-mcp://skills/{skill_name}/references/{ref}", uris)
+        self.assertIn("exca-mcp://skills/{name}", template_uris)
+        self.assertIn("exca-mcp://skills/{name}/references/{ref}", template_uris)
 
     async def test_mcp_read_skills_index(self):
         """Verify reading and parsing the skills index resource."""
@@ -197,7 +192,7 @@ class SkillsMCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("docs/assets", text)
         self.assertIn("auto_fix_layout", text)
         self.assertIn("preview", text)
-        self.assertIn("export_png", text)
+        self.assertIn("export_diagram", text)
         self.assertIn("exca-mcp://skills/verify-and-editable-handoff", text)
 
     async def test_existing_mcp_tools_compatibility(self):

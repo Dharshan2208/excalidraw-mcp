@@ -30,7 +30,7 @@ class DocumentationSyncTests(unittest.IsolatedAsyncioTestCase):
             reg_core,
             f"Core tool mismatch between docs/tools.md and server: {doc_core ^ reg_core}",
         )
-        self.assertEqual(len(reg_core), 12)
+        self.assertEqual(len(reg_core), 14)
 
         # Check full profile registration
         full_server = create_server(toolset="full")
@@ -40,7 +40,7 @@ class DocumentationSyncTests(unittest.IsolatedAsyncioTestCase):
             reg_full,
             f"Full tool mismatch between docs/tools.md and server: {doc_all ^ reg_full}",
         )
-        self.assertEqual(len(reg_full), 21)
+        self.assertEqual(len(reg_full), 18)
 
     def test_package_version_and_security_policy_sync(self):
         """Verify __version__, pyproject.toml, SECURITY.md, and docs/tools.md are synchronized (M-029, M-030)."""

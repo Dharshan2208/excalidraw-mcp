@@ -38,8 +38,8 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
         tools = await server.list_tools()
         tool_names = {t.name for t in tools}
 
-        self.assertEqual(len(tools), 12)
-        # Verify essential core tools are present (Option B Core Roster)
+        self.assertEqual(len(tools), 14)
+        # Verify essential core tools are present
         self.assertIn("create_shape", tool_names)
         self.assertIn("create_connector", tool_names)
         self.assertIn("add_frame", tool_names)
@@ -52,12 +52,15 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("inspect_scene", tool_names)
         self.assertIn("auto_fix_layout", tool_names)
         self.assertIn("preview", tool_names)
+        self.assertIn("scene_storage", tool_names)
+        self.assertIn("export_diagram", tool_names)
 
-        # Verify full-only tools are NOT in core
+        # Verify full-only and retired tools are NOT in core
         self.assertNotIn("generate_diagram", tool_names)
-        self.assertNotIn("scene_storage", tool_names)
         self.assertNotIn("export_png", tool_names)
         self.assertNotIn("export_svg", tool_names)
+        self.assertNotIn("export_to_excalidraw_url", tool_names)
+        self.assertNotIn("read_diagram_guide", tool_names)
         self.assertNotIn("lock_elements", tool_names)
         self.assertNotIn("unlock_elements", tool_names)
         self.assertNotIn("group_elements", tool_names)
@@ -74,17 +77,20 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
     async def test_full_toolset_registers_all_tools(self):
         server = create_server(toolset="full")
         tools = await server.list_tools()
-        self.assertEqual(len(tools), 21)
+        self.assertEqual(len(tools), 18)
         tool_names = {t.name for t in tools}
         self.assertIn("generate_diagram", tool_names)
         self.assertIn("scene_storage", tool_names)
-        self.assertIn("export_png", tool_names)
-        self.assertIn("export_svg", tool_names)
+        self.assertIn("export_diagram", tool_names)
         self.assertIn("batch_mutate", tool_names)
         self.assertIn("inspect_scene", tool_names)
         self.assertIn("live_server", tool_names)
         self.assertIn("manage_element_state", tool_names)
-        self.assertIn("read_diagram_guide", tool_names)
+        self.assertIn("set_viewport", tool_names)
+        self.assertNotIn("export_png", tool_names)
+        self.assertNotIn("export_svg", tool_names)
+        self.assertNotIn("export_to_excalidraw_url", tool_names)
+        self.assertNotIn("read_diagram_guide", tool_names)
         self.assertNotIn("list_fonts", tool_names)
         self.assertNotIn("start_live_server", tool_names)
         self.assertNotIn("stop_live_server", tool_names)
@@ -132,7 +138,7 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(data["server_version"], "0.5.0")
             self.assertIn("capabilities", data)
             self.assertIn("full_only_features", data["capabilities"])
-            self.assertEqual(data["tool_count"], 21 if mode == "full" else 12)
+            self.assertEqual(data["tool_count"], 18 if mode == "full" else 14)
             self.assertNotIn("find_elements", data["capabilities"]["full_only_features"])
             self.assertNotIn("get_resource", data["capabilities"]["full_only_features"])
 
@@ -155,7 +161,7 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
         # excalidraw://capabilities resource via get_resource
         cap_res = get_resource(service, uri="excalidraw://capabilities")
         self.assertEqual(cap_res["server_version"], "0.5.0")
-        self.assertIn(cap_res["tool_count"], (12, 21))
+        self.assertIn(cap_res["tool_count"], (14, 18))
 
     async def test_documentation_and_font_resources(self):
         server = create_server(toolset="core")

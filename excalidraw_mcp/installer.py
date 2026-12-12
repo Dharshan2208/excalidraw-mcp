@@ -239,8 +239,9 @@ Plan clearly, construct with bound primitives, verify geometry visually, and lea
 | Connectors | `create_connector(source_id, target_id, label, ...)` | Always bind IDs instead of raw `add_arrow`. Set `elbowed=True` (or `source_face`/`target_face`); `strokeStyle="dashed"` for async events |
 | Atomic build | `batch_mutate(operations=[...])` | Actions: `add_rectangle`, `add_circle`, `add_diamond`, `add_frame`, `add_text`, `add_code_block`, `connect`, `move`, `resize`, `update_element`, `delete`, `group`, `duplicate` using `client_id` + `"client:<id>"` refs |
 | Edit scene | `inspect_scene(mode=...)` -> `update_element` | Inspect with `mode="summary"|"find"|"elements"`; update with `update_element(element_id, x, y, width, height, label, routing_mode, ...)` |
-| Check/Fix | `auto_fix_layout(...)` & `preview(...)` | Valid `repair_scope`: `"all"|"overlaps"|"frames"|"connectors"|"text"`. Valid `aggressiveness`: `"gentle"|"balanced"|"thorough"` |
-| Save/Export | `scene_storage`, `export_png`, `export_svg`, `generate_diagram` | **Require `EXCALIDRAW_TOOLSET=full`**. In `core` mode, inspect PNG via `preview()` and read JSON via `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")` |
+| Check/Fix | `auto_fix_layout(...)` & `preview(...)` | Valid `repair_scope`: `all`, `overlaps`, `connectors`, `containment`, `text`, `spacing`. Valid `aggressiveness`: `gentle`, `balanced`, `aggressive` |
+| Save/Export | `scene_storage(...)`, `export_diagram(...)` | **Available in default `core` mode**: save `.excalidraw`/Obsidian via `scene_storage`, export PNG/SVG via `export_diagram(name, format="png" or "svg")` |
+| Full extras | `generate_diagram`, `manage_element_state`, `set_viewport`, `live_server` | **Require `EXCALIDRAW_TOOLSET=full`** |
 
 ## 3. Canonical 60-30-10 Palette
 - **60% Neutrals**: Canvas `#ffffff`, frame `#f8f9fa` (`strokeColor="#868e96"`), text `#1e1e1e`, borders `#495057`.

@@ -370,38 +370,38 @@ def register_skills_mcp(mcp: Any) -> None:
         """Structured catalog of all available agent skills, reference documents, and usage flows."""
         return json.dumps(get_skills_index(), indent=2)
 
-    # 2. Static Resources for every skill and reference
-    for skill_name in list_skills():
-        meta = get_skill_metadata(skill_name)
+    # 2. URI Templates for skills and reference documents
+    @mcp.resource(
+        "exca-mcp://skills/{name}",
+        mime_type="text/markdown",
+        description="Read full instructions for a specific Excalidraw agent skill.",
+    )
+    def skill_resource(name: str) -> Any:
+        """Read full SKILL.md content for the named agent skill."""
+        try:
+            from fastmcp.resources import ResourceContent, ResourceResult
 
-        def _bind_skill(s_name: str, s_desc: str):
-            @mcp.resource(
-                f"exca-mcp://skills/{s_name}",
-                mime_type="text/markdown",
-                name=f"skill_{s_name}",
-                description=f"Skill: {s_name} — {s_desc}",
-            )
-            def _skill_resource() -> str:
-                return read_skill_content(s_name)
+            return ResourceResult([ResourceContent(content=read_skill_content(name), mime_type="text/markdown")])
+        except SkillError as exc:
+            from fastmcp.exceptions import ResourceError
 
-            return _skill_resource
+            raise ResourceError(str(exc)) from exc
 
-        _bind_skill(skill_name, meta.description)
+    @mcp.resource(
+        "exca-mcp://skills/{name}/references/{ref}",
+        mime_type="text/markdown",
+        description="Read a specific reference guide bundled with an Excalidraw skill.",
+    )
+    def skill_reference_resource(name: str, ref: str) -> Any:
+        """Read a bundled reference markdown document under a skill."""
+        try:
+            from fastmcp.resources import ResourceContent, ResourceResult
 
-        for ref_name in meta.reference_names:
-            def _bind_ref(s_name: str, r_name: str):
-                @mcp.resource(
-                    f"exca-mcp://skills/{s_name}/references/{r_name}",
-                    mime_type="text/markdown",
-                    name=f"ref_{s_name}_{r_name}",
-                    description=f"Reference: {r_name} for skill {s_name}",
-                )
-                def _ref_resource() -> str:
-                    return read_reference_content(s_name, r_name)
+            return ResourceResult([ResourceContent(content=read_reference_content(name, ref), mime_type="text/markdown")])
+        except SkillError as exc:
+            from fastmcp.exceptions import ResourceError
 
-                return _ref_resource
-
-            _bind_ref(skill_name, ref_name)
+            raise ResourceError(str(exc)) from exc
 
     # 3. MCP Prompts
 
@@ -459,7 +459,8 @@ You are acting as a Principal Software Architect. Follow this strict 10-step pro
 
 ## 7. Delivery & Human Editability
 - Verify editability: all connectors must have bound endpoints (`source_id`, `target_id`), labels bound inside shapes, and no locked elements.
-- With `EXCALIDRAW_TOOLSET=full`: save native editable document snapshot (`scene_storage(action="save", name="{output_name}", overwrite=True)`) and export PNG (`export_png(name="{output_name}", scale=2.0, overwrite=True)`). In default `core` mode, inspect JSON via `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")`.
+- Save native editable document snapshot: `scene_storage(action="save", name="{output_name}", overwrite=True)`.
+- Export high-resolution PNG: `export_diagram(name="{output_name}", format="png", scale=2.0, overwrite=True)`.
 
 ---
 ### Supporting Reference Skills
@@ -494,7 +495,7 @@ Follow these professional flowchart rules using exca-mcp tools:
 7. Verification & Delivery:
    - Run `auto_fix_layout(dry_run=True)` to confirm 0 defects.
    - Inspect visual rendering with `preview(scale=1.0)`.
-   - With `EXCALIDRAW_TOOLSET=full`: save `scene_storage(action="save", name="{output_name}", overwrite=True)` and export `export_png(name="{output_name}", overwrite=True)`. In `core` mode, read `excalidraw://active/scene.json` via `inspect_scene(mode="resource", ...)`.
+   - Save `scene_storage(action="save", name="{output_name}", overwrite=True)` and export `export_diagram(name="{output_name}", format="png", overwrite=True)`.
 
 Reference: exca-mcp://skills/flowcharts-and-processes
 """
@@ -562,7 +563,7 @@ Perform targeted, non-destructive modifications to the diagram:
 4. Maintain visual hierarchy and grid spacing: do not cause accidental overlaps or frame boundary escapes.
 5. Validate layout: run `auto_fix_layout(dry_run=True)` to confirm zero introduced defects.
 6. Check visual appearance with `preview(scale=1.0)`.
-7. Save snapshot (`EXCALIDRAW_TOOLSET=full`): `scene_storage(action="save", name=..., overwrite=True)` (or in `core` mode read `excalidraw://active/scene.json` via `inspect_scene(mode="resource", ...)`).
+7. Save snapshot: `scene_storage(action="save", name=..., overwrite=True)`.
 
 Reference: exca-mcp://skills/diagram-planning and exca-mcp://skills/verify-and-editable-handoff
 """
@@ -596,8 +597,8 @@ Execute this quality gate before completing the diagram task:
    - Confirm shape labels are bound to their host elements.
    - Ensure no elements remain locked.
 5. Step 5: Dual Format Export
-   - With `EXCALIDRAW_TOOLSET=full`: save native editable file `scene_storage(action='save', name='{output_name}', overwrite=True)` and export PNG `export_png(name='{output_name}', directory='{directory}', scale=2.0, overwrite=True)`.
-   - In default `core` mode: extract raw `.excalidraw` JSON via `inspect_scene(mode='resource', resource_uri='excalidraw://active/scene.json')`.
+   - Save native editable file `scene_storage(action='save', name='{output_name}', overwrite=True)`.
+   - Export image `export_diagram(name='{output_name}', format='png', directory='{directory}', scale=2.0, overwrite=True)` (or `format='svg'`).
 
 Reference: exca-mcp://skills/verify-and-editable-handoff
 """

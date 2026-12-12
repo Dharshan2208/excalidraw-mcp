@@ -143,10 +143,10 @@ class SvgExportMcpToolTests(unittest.IsolatedAsyncioTestCase):
                     {"type": "rectangle", "x": 0, "y": 0, "w": 100, "h": 60, "label": "Client Node"},
                 )
 
-                # Export SVG
+                # Export SVG via export_diagram
                 res = await client.call_tool(
-                    "export_svg",
-                    {"name": "mcp_exported_scene", "directory": tmp_dir, "overwrite": True},
+                    "export_diagram",
+                    {"name": "mcp_exported_scene", "format": "svg", "directory": tmp_dir, "overwrite": True},
                 )
                 self.assertFalse(res.is_error)
                 data = json.loads(res.content[0].text)

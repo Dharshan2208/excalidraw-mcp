@@ -14,6 +14,7 @@ Choose the entry workflow based on what the user already has:
 1. **New multi-tier architecture or rich diagram**: Use `batch_mutate` (or `add_frame` + `create_shape` + `create_connector`) with explicit coordinates, semantic fills, and frame containers.
 2. **Quick flowchart / DAG (`EXCALIDRAW_TOOLSET=full` only)**: Use `generate_diagram(format="mermaid", ...)` for `flowchart` or `graph` syntax, or `format="architecture"` / `"graph"`, then inspect and refine. Mermaid supports `flowchart`/`graph` only — build sequence, ER, state, and custom C4 layouts directly with primitives.
 3. **Modifying or extending an existing scene**: Read first (`inspect_scene(mode="summary")`, `inspect_scene(mode="find")`, or `preview()`), plan minimal diffs (`update_element`, `create_connector`, `delete`, or `batch_mutate`), and preserve untouched clusters.
+4. **Saving & Exporting (`core` & `full`)**: Use `scene_storage` for `.excalidraw`/Obsidian save & export and `export_diagram(format="png"|"svg")` for raster or vector disk files in BOTH `core` and `full` modes.
 
 See [references/entry-tool-decision-tree.md](references/entry-tool-decision-tree.md) for the exact `core` vs `EXCALIDRAW_TOOLSET=full` matrix.
 

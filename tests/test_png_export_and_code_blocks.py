@@ -308,12 +308,13 @@ class MCPProtocolEndToEndTests(unittest.IsolatedAsyncioTestCase):
             container_id = json.loads(cb_res.content[0].text)["results"][0]["container_id"]
             self.assertIsNotNone(container_id)
 
-            # 3. Test export_png
+            # 3. Test export_diagram(format="png")
             with tempfile.TemporaryDirectory() as tmp_dir:
                 export_res = await client.call_tool(
-                    "export_png",
+                    "export_diagram",
                     {
                         "name": "protocol_export_test",
+                        "format": "png",
                         "directory": tmp_dir,
                         "scale": 1.0,
                         "padding": 20,

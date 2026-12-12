@@ -179,8 +179,8 @@ class CapabilityCoverageTests(unittest.IsolatedAsyncioTestCase):
         imp = tools["scene_storage"](action="import", data='{"type": "excalidraw", "version": 2, "elements": []}')
         self.assertEqual(imp["status"], "imported")
 
-        # 37. export_to_excalidraw_url -> scene_storage(action="share_url") / export_to_excalidraw_url
-        self.assertIn("export_to_excalidraw_url", tools)
+        # 37. export_to_excalidraw_url -> scene_storage(action="share_url")
+        self.assertIn("scene_storage", tools)
 
         # 38. draw_architecture -> generate_diagram(format="architecture")
         arch = tools["generate_diagram"](format="architecture", prompt="box: Web, box: API")
@@ -198,8 +198,8 @@ class CapabilityCoverageTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(grp_diag["nodes"], 2)
 
-        # 41. export_png -> export_png
-        png_res = tools["export_png"](name="cov_png", overwrite=True)
+        # 41. export_png -> export_diagram(format="png")
+        png_res = tools["export_diagram"](name="cov_png", format="png", overwrite=True)
         self.assertEqual(png_res["status"], "png exported")
 
         # 42. start_live_server -> live_server(action="start")
@@ -210,8 +210,9 @@ class CapabilityCoverageTests(unittest.IsolatedAsyncioTestCase):
         fonts_res = await self.server.read_resource("excalidraw://fonts")
         self.assertIn("fonts", str(fonts_res))
 
-        # 45. read_diagram_guide -> read_diagram_guide
-        self.assertIn("read_diagram_guide", tools)
+        # 45. read_diagram_guide -> MCP resource excalidraw://guide/{topic}
+        guide_res = await self.server.read_resource("excalidraw://guide/colors")
+        self.assertIn("palette", str(guide_res))
 
         # 46. clear -> clear
         clr = tools["clear"]()

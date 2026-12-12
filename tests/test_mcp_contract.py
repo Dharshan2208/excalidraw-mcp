@@ -23,9 +23,7 @@ class MCPContractTests(unittest.TestCase):
         width = tools["create_shape"].parameters["properties"]["w"]
         self.assertEqual((width["exclusiveMinimum"], width["maximum"]), (0, 100000))
         self.assertEqual(
-            tools["create_shape"].parameters["properties"]["fillStyle"]["anyOf"][0][
-                "enum"
-            ],
+            tools["create_shape"].parameters["properties"]["fillStyle"]["enum"],
             ["solid", "hachure", "cross-hatch", "zigzag"],
         )
         self.assertTrue(tools["inspect_scene"].annotations.readOnlyHint)
@@ -36,9 +34,8 @@ class MCPContractTests(unittest.TestCase):
         self.assertFalse(tools["manage_element_state"].annotations.idempotentHint)
         self.assertFalse(tools["update_element"].annotations.destructiveHint)
         self.assertFalse(tools["set_viewport"].annotations.destructiveHint)
-        self.assertFalse(tools["export_png"].annotations.openWorldHint)
-        self.assertFalse(tools["export_svg"].annotations.openWorldHint)
-        self.assertTrue(tools["export_to_excalidraw_url"].annotations.openWorldHint)
+        self.assertFalse(tools["export_diagram"].annotations.openWorldHint)
+        self.assertTrue(tools["export_diagram"].annotations.idempotentHint)
         self.assertTrue(tools["generate_diagram"].annotations.destructiveHint)
         self.assertTrue(all(tool.run_in_thread for tool in tools.values()))
 
@@ -78,11 +75,17 @@ class MCPContractTests(unittest.TestCase):
             service.clear()
             server = create_server(service)
             templates = asyncio.run(server.list_resource_templates())
+            template_uris = {str(item.uri_template) for item in templates}
             self.assertEqual(
-                [str(item.uri_template) for item in templates],
-                ["excalidraw://scenes/{name}.excalidraw", "excalidraw://guide/{topic}"],
+                template_uris,
+                {
+                    "excalidraw://scenes/{name}.excalidraw",
+                    "excalidraw://guide/{topic}",
+                    "exca-mcp://skills/{name}",
+                    "exca-mcp://skills/{name}/references/{ref}",
+                },
             )
-            provider = templates[0]
+            provider = next(t for t in templates if str(t.uri_template) == "excalidraw://scenes/{name}.excalidraw")
             result = asyncio.run(provider.read({"name": "example"}))
             text = (
                 result
