@@ -1,8 +1,10 @@
 """Scene operations independent of MCP transport and server globals."""
 
+from contextvars import ContextVar
 import math
 import os
 import re
+import threading
 import uuid
 from pathlib import Path
 from typing import Any
@@ -442,57 +444,118 @@ def _apply_resize(index, element_id, width, height):
     }
 
 
+_active_http_session_id: ContextVar[str | None] = ContextVar(
+    "excalidraw_active_http_session_id", default=None
+)
+
+
+def set_active_http_session(session_id: str | None):
+    """Bind an active HTTP request's Mcp-Session-Id to the current execution context."""
+    return _active_http_session_id.set(session_id)
+
+
+def reset_active_http_session(token: Any) -> None:
+    """Restore the active HTTP session ContextVar after request completion."""
+    _active_http_session_id.reset(token)
+
+
+def _current_mcp_http_session_id() -> str | None:
+    """Resolve explicit Mcp-Session-Id for Streamable HTTP requests without altering stdio/in-memory defaults."""
+    http_sid = _active_http_session_id.get()
+    if http_sid:
+        return http_sid
+    try:
+        from fastmcp.server.dependencies import get_context
+
+        ctx = get_context()
+        rc = getattr(ctx, "request_context", None)
+        req = getattr(rc, "request", None) if rc is not None else None
+        if req is not None and hasattr(req, "headers"):
+            sid = req.headers.get("mcp-session-id")
+            if isinstance(sid, str) and sid.strip():
+                return sid.strip()
+    except Exception:
+        pass
+    return None
+
+
 class SceneService:
     def __init__(
         self,
         state: SceneState | None = None,
         session_id: str | None = None,
         sessions: dict[str, SceneState] | None = None,
+        sessions_lock: Any = None,
     ):
         from .config import configured_session_id
 
+        self._sessions_lock = (
+            sessions_lock if sessions_lock is not None else threading.RLock()
+        )
         self._sessions: dict[str, SceneState] = sessions if sessions is not None else {}
         self._session_id = session_id or configured_session_id()
-        if self._session_id not in self._sessions:
-            self._sessions[self._session_id] = state if state is not None else SceneState()
-        elif state is not None:
-            self._sessions[self._session_id] = state
+        with self._sessions_lock:
+            if self._session_id not in self._sessions:
+                self._sessions[self._session_id] = state if state is not None else SceneState()
+            elif state is not None:
+                self._sessions[self._session_id] = state
         self._live_server = None
 
     @property
     def state(self) -> SceneState:
-        return self._sessions[self._session_id]
+        sid = self.session_id
+        with self._sessions_lock:
+            if sid not in self._sessions:
+                self._sessions[sid] = SceneState()
+            return self._sessions[sid]
 
     @state.setter
     def state(self, value: SceneState) -> None:
-        self._sessions[self._session_id] = value
+        sid = self.session_id
+        with self._sessions_lock:
+            self._sessions[sid] = value
 
     @property
     def session_id(self) -> str:
-        return self._session_id
+        http_sid = _current_mcp_http_session_id()
+        return http_sid if http_sid else self._session_id
 
     def for_session(self, session_id: str) -> "SceneService":
         """Return a SceneService instance bound to the specified session ID, sharing the session registry."""
-        srv = SceneService(session_id=session_id, sessions=self._sessions)
+        srv = SceneService(
+            session_id=session_id,
+            sessions=self._sessions,
+            sessions_lock=self._sessions_lock,
+        )
         srv._live_server = self._live_server
         return srv
 
     def list_sessions(self) -> list[str]:
         """Return a list of all active session identifiers."""
-        return sorted(self._sessions.keys())
+        with self._sessions_lock:
+            return sorted(self._sessions.keys())
 
     def switch_session(self, session_id: str) -> None:
         """Switch the active session identifier for this service."""
         if not session_id or not isinstance(session_id, str):
             raise SceneError("Session ID must be a non-empty string")
-        if session_id not in self._sessions:
-            self._sessions[session_id] = SceneState()
-        self._session_id = session_id
+        with self._sessions_lock:
+            if session_id not in self._sessions:
+                self._sessions[session_id] = SceneState()
+            self._session_id = session_id
 
     def reset_session(self, session_id: str | None = None) -> None:
         """Reset the canvas state for a specific session."""
-        sid = session_id or self._session_id
-        self._sessions[sid] = SceneState()
+        sid = session_id or self.session_id
+        with self._sessions_lock:
+            self._sessions[sid] = SceneState()
+
+    def close_session(self, session_id: str) -> bool:
+        """Remove an ephemeral session state on client disconnect/DELETE."""
+        if not session_id or session_id == self._session_id:
+            return False
+        with self._sessions_lock:
+            return self._sessions.pop(session_id, None) is not None
 
     def add_shape(self, shape, x, y, w, h, label="", frame_id=None, **style):
         if shape not in SHAPES:
@@ -1193,6 +1256,79 @@ class SceneService:
             document, scale=scale, padding=padding, background=bool(background)
         )
 
+    def _prepare_export_target(
+        self,
+        clean_name: str,
+        ext: str,
+        directory: str | Path | None,
+        overwrite: bool,
+    ) -> tuple[Path, Path]:
+        import tempfile
+        from .config import export_directory, scene_directory
+
+        if directory is not None:
+            if not isinstance(directory, (str, Path)) or not str(directory).strip():
+                raise SceneError("directory must be a non-empty string or path")
+            target_dir = Path(directory).expanduser()
+            if not target_dir.is_absolute():
+                target_dir = (Path.cwd() / target_dir).resolve()
+            else:
+                target_dir = target_dir.resolve()
+            allowed_export_roots = [
+                export_directory().resolve(),
+                Path(scene_directory()).resolve(),
+                Path.cwd().resolve(),
+                Path(tempfile.gettempdir()).resolve(),
+            ]
+            if not any(
+                target_dir == r or target_dir.is_relative_to(r)
+                for r in allowed_export_roots
+            ):
+                raise SceneError(
+                    f"Export directory '{directory}' is outside permitted project, export, and temporary locations"
+                )
+        else:
+            target_dir = export_directory().resolve()
+
+        try:
+            target_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
+        except OSError as exc:
+            raise SceneError(f"Could not create export directory: {exc.strerror}") from exc
+
+        target_file = target_dir / f"{clean_name}{ext}"
+        if os.path.lexists(target_file):
+            if target_file.is_symlink() or target_file.is_dir() or not target_file.is_file():
+                raise SceneError("Export destination exists and is not a regular file")
+            if not overwrite:
+                raise SceneError(
+                    f"Export file '{target_file.name}' already exists; use overwrite=true to replace it"
+                )
+        return target_dir, target_file
+
+    def _atomic_write_export(
+        self, target_dir: Path, target_file: Path, payload_bytes: bytes, label: str
+    ) -> None:
+        limit = max_export_bytes()
+        if len(payload_bytes) > limit:
+            raise SceneError(
+                f"Export payload ({len(payload_bytes)} bytes) exceeds maximum export size ({limit} bytes)"
+            )
+        temp_file = target_dir / f".export-{uuid.uuid4().hex}.tmp"
+        try:
+            fd = os.open(temp_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(payload_bytes)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp_file, target_file)
+        except OSError as exc:
+            try:
+                if os.path.lexists(temp_file):
+                    temp_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise SceneError(f"Could not write {label} export: {exc.strerror}") from exc
+
     def export_png(
         self,
         name,
@@ -1226,73 +1362,14 @@ class SceneService:
         ):
             raise SceneError("padding must be an integer between 0 and 200")
 
-        import tempfile
-        from .config import export_directory, scene_directory
         from .renderer import render_scene_image
 
-        if directory is not None:
-            if not isinstance(directory, (str, Path)) or not str(directory).strip():
-                raise SceneError("directory must be a non-empty string or path")
-            target_dir = Path(directory).expanduser()
-            if not target_dir.is_absolute():
-                target_dir = (Path.cwd() / target_dir).resolve()
-            else:
-                target_dir = target_dir.resolve()
-            allowed_export_roots = [
-                export_directory().resolve(),
-                Path(scene_directory()).resolve(),
-                Path.cwd().resolve(),
-                Path(tempfile.gettempdir()).resolve(),
-            ]
-            if not any(
-                target_dir == r or target_dir.is_relative_to(r)
-                for r in allowed_export_roots
-            ):
-                raise SceneError(
-                    f"Export directory '{directory}' is outside permitted project, export, and temporary locations"
-                )
-        else:
-            target_dir = export_directory().resolve()
-
-        try:
-            target_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
-        except OSError as exc:
-            raise SceneError(f"Could not create export directory: {exc.strerror}") from exc
-
-        target_file = target_dir / f"{clean_name}.png"
-
-        if target_file.exists():
-            if target_file.is_dir() or target_file.is_symlink():
-                raise SceneError(
-                    "Export destination exists and is not a regular file"
-                )
-            if not overwrite:
-                raise SceneError(
-                    f"Export file '{target_file.name}' already exists; use overwrite=true to replace it"
-                )
-
+        target_dir, target_file = self._prepare_export_target(clean_name, ".png", directory, overwrite)
         document, revision = self.state.snapshot()
         png_bytes, width, height = render_scene_image(
             document, scale=scale, padding=padding, background=bool(background)
         )
-
-        temp_name = f".export-{uuid.uuid4().hex}.tmp"
-        temp_file = target_dir / temp_name
-
-        try:
-            fd = os.open(temp_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(png_bytes)
-                stream.flush()
-                os.fsync(stream.fileno())
-
-            os.replace(temp_file, target_file)
-        except OSError as exc:
-            try:
-                temp_file.unlink(missing_ok=True)
-            except Exception:
-                pass
-            raise SceneError(f"Could not write PNG export: {exc.strerror}") from exc
+        self._atomic_write_export(target_dir, target_file, png_bytes, "PNG")
 
         return {
             "status": "png exported",
@@ -1334,75 +1411,15 @@ class SceneService:
         ):
             raise SceneError("padding must be an integer between 0 and 200")
 
-        import tempfile
-        from .config import export_directory, scene_directory
         from .svg_renderer import render_scene_svg
 
-        if directory is not None:
-            if not isinstance(directory, (str, Path)) or not str(directory).strip():
-                raise SceneError("directory must be a non-empty string or path")
-            target_dir = Path(directory).expanduser()
-            if not target_dir.is_absolute():
-                target_dir = (Path.cwd() / target_dir).resolve()
-            else:
-                target_dir = target_dir.resolve()
-            allowed_export_roots = [
-                export_directory().resolve(),
-                Path(scene_directory()).resolve(),
-                Path.cwd().resolve(),
-                Path(tempfile.gettempdir()).resolve(),
-            ]
-            if not any(
-                target_dir == r or target_dir.is_relative_to(r)
-                for r in allowed_export_roots
-            ):
-                raise SceneError(
-                    f"Export directory '{directory}' is outside permitted project, export, and temporary locations"
-                )
-        else:
-            target_dir = export_directory().resolve()
-
-        try:
-            target_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
-        except OSError as exc:
-            raise SceneError(f"Could not create export directory: {exc.strerror}") from exc
-
-        target_file = target_dir / f"{clean_name}.svg"
-
-        if target_file.exists():
-            if target_file.is_dir() or target_file.is_symlink():
-                raise SceneError(
-                    "Export destination exists and is not a regular file"
-                )
-            if not overwrite:
-                raise SceneError(
-                    f"Export file '{target_file.name}' already exists; use overwrite=true to replace it"
-                )
-
+        target_dir, target_file = self._prepare_export_target(clean_name, ".svg", directory, overwrite)
         document, revision = self.state.snapshot()
         svg_content, width, height = render_scene_svg(
             document, padding=padding, background=bool(background)
         )
         svg_bytes = svg_content.encode("utf-8")
-
-        temp_name = f".export-{uuid.uuid4().hex}.tmp"
-        temp_file = target_dir / temp_name
-
-        try:
-            fd = os.open(temp_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(svg_bytes)
-                stream.flush()
-                os.fsync(stream.fileno())
-
-            os.replace(temp_file, target_file)
-        except OSError as exc:
-            try:
-                if temp_file.exists():
-                    temp_file.unlink(missing_ok=True)
-            except OSError:
-                pass
-            raise SceneError(f"Failed to write SVG export file: {exc.strerror}") from exc
+        self._atomic_write_export(target_dir, target_file, svg_bytes, "SVG")
 
         return {
             "status": "svg exported",
@@ -1436,73 +1453,13 @@ class SceneService:
                 "starting with a letter or digit"
             )
 
-        import tempfile
-        import uuid
-        from .config import export_directory, scene_directory
         from .obsidian import serialize_obsidian_markdown
 
-        if directory is not None:
-            if not isinstance(directory, (str, Path)) or not str(directory).strip():
-                raise SceneError("directory must be a non-empty string or path")
-            target_dir = Path(directory).expanduser()
-            if not target_dir.is_absolute():
-                target_dir = (Path.cwd() / target_dir).resolve()
-            else:
-                target_dir = target_dir.resolve()
-            allowed_export_roots = [
-                export_directory().resolve(),
-                Path(scene_directory()).resolve(),
-                Path.cwd().resolve(),
-                Path(tempfile.gettempdir()).resolve(),
-            ]
-            if not any(
-                target_dir == r or target_dir.is_relative_to(r)
-                for r in allowed_export_roots
-            ):
-                raise SceneError(
-                    f"Export directory '{directory}' is outside permitted project, export, and temporary locations"
-                )
-        else:
-            target_dir = export_directory().resolve()
-
-        try:
-            target_dir.mkdir(mode=0o755, parents=True, exist_ok=True)
-        except OSError as exc:
-            raise SceneError(f"Could not create export directory: {exc.strerror}") from exc
-
-        target_file = target_dir / f"{clean_name}.excalidraw.md"
-        if target_file.exists():
-            if target_file.is_dir() or target_file.is_symlink():
-                raise SceneError(
-                    "Export destination exists and is not a regular file"
-                )
-            if not overwrite:
-                raise SceneError(
-                    f"File '{target_file.name}' already exists in target directory (use overwrite=True to replace)"
-                )
-
+        target_dir, target_file = self._prepare_export_target(clean_name, ".excalidraw.md", directory, overwrite)
         document, revision = self.state.snapshot()
         md_content = serialize_obsidian_markdown(document)
         md_bytes = md_content.encode("utf-8")
-
-        temp_name = f".export-{uuid.uuid4().hex}.tmp"
-        temp_file = target_dir / temp_name
-
-        try:
-            fd = os.open(temp_file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(md_bytes)
-                stream.flush()
-                os.fsync(stream.fileno())
-
-            os.replace(temp_file, target_file)
-        except OSError as exc:
-            try:
-                if temp_file.exists():
-                    temp_file.unlink(missing_ok=True)
-            except OSError:
-                pass
-            raise SceneError(f"Failed to write Obsidian export file: {exc.strerror}") from exc
+        self._atomic_write_export(target_dir, target_file, md_bytes, "Obsidian")
 
         active_count = len([el for el in document.get("elements", []) if not el.get("isDeleted")])
         return {

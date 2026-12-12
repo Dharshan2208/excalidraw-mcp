@@ -21,21 +21,24 @@ Configure server behavior using environment variables. When a variable is unset,
 
 | Variable | Default | Valid Range / Format | Description |
 |---|---|---|---|
-| `EXCALIDRAW_TOOLSET` | `core` | `core`, `full` | Active toolset exposure profile. `core` exposes 12 essential tools (~3,133 tokens); `full` exposes all 21 tools (~5,628 tokens). |
+| `EXCALIDRAW_TOOLSET` | `core` | `core`, `full` | Active toolset exposure profile. `core` exposes 14 essential tools; `full` exposes 18 tools. |
 | `EXCALIDRAW_TRANSPORT` | `stdio` | `stdio`, `streamable-http` | MCP server transport protocol. |
 | `EXCALIDRAW_HOST` | `127.0.0.1` | IP address or hostname | Host interface for Streamable HTTP transport (never binds to 0.0.0.0 by default). |
 | `EXCALIDRAW_PORT` | `8000` | `1` – `65535` | TCP port for Streamable HTTP transport. |
 | `EXCALIDRAW_HTTP_PATH` | *Unset* | URL path (e.g. `/mcp`) | Custom endpoint path for Streamable HTTP transport. |
+| `EXCALIDRAW_HTTP_TOKEN` | *Unset* | String | Optional bearer / `X-Auth-Token` secret enforced on Streamable HTTP `/mcp` requests. |
+| `EXCALIDRAW_HTTP_ALLOWED_HOSTS` | *Unset* | Comma-separated hosts | Additional permitted `Host` headers for `HostOriginGuardMiddleware`. |
+| `EXCALIDRAW_HTTP_ALLOWED_ORIGINS` | *Unset* | Comma-separated origins | Additional permitted `Origin` headers for browser Streamable HTTP clients. |
+| `EXCALIDRAW_SESSION_ID` / `EXCALIDRAW_WORKSPACE` | `default` | Non-empty string | Default in-memory session key (overridden per client by `Mcp-Session-Id` on Streamable HTTP). |
 | `EXCALIDRAW_SCENE_DIR` | OS user data dir | Absolute path | Directory where `.excalidraw` JSON scene files are saved and loaded. |
-| `EXCALIDRAW_EXPORT_DIR` | `EXCALIDRAW_SCENE_DIR/exports` | Absolute path | Target directory where PNG raster images are written. |
+| `EXCALIDRAW_EXPORT_DIR` | `EXCALIDRAW_SCENE_DIR/exports` | Absolute path | Target directory where PNG/SVG/Obsidian exports are written. |
 | `EXCALIDRAW_HISTORY_LIMIT` | `20` | `1` – `100` | Maximum number of in-memory undo snapshots retained. |
 | `EXCALIDRAW_MAX_HISTORY_BYTES` | `104857600` (100MB) | `1024` – `524288000` | Maximum serialized byte budget for the in-memory undo stack. |
 | `EXCALIDRAW_MAX_SCENE_BYTES` | `26214400` (25MB) | `1024` – `104857600` | Maximum allowable payload size when loading `.excalidraw` files. |
-| `EXCALIDRAW_MAX_EXPORT_BYTES` | `26214400` (25MB) | `1024` – `104857600` | Maximum payload size returned by scene export operations. |
+| `EXCALIDRAW_MAX_EXPORT_BYTES` | `26214400` (25MB) | `1024` – `104857600` | Maximum payload size returned or written by scene/image export operations. |
 | `EXCALIDRAW_MAX_ELEMENTS` | `10000` | `1` – `100000` | Maximum element count allowed in an active scene. |
-| `EXCALIDRAW_LIVE_PORT` | `8080` | `1024` – `65535` | Local TCP port for the live browser synchronization server. |
-| `EXCALIDRAW_LIVE_TOKEN` | *Unset* | String | Optional shared secret token required for mutating live canvas requests. |
-| `EXCALIDRAW_ALLOW_REMOTE` | *Unset* | `1`, `true` | Permits the live server to bind to non-loopback network interfaces (`0.0.0.0`). |
+| `EXCALIDRAW_LIVE_TOKEN` | *Unset* | String | Optional shared secret token required for live canvas HTTP/WS requests. |
+| `EXCALIDRAW_ALLOW_REMOTE` | *Unset* | `1`, `true`, `yes` | Permits binding live server (or HTTP auto-origin mode) to non-loopback interfaces. |
 | `EXCALIDRAW_FONT_DIR` | *Unset* | Absolute path | Custom directory for TrueType/OpenType font discovery. |
 | `EXCALIDRAW_DEFAULT_FONT` | `sans-serif` | Font family name | Default font family for shapes and standard text. |
 | `EXCALIDRAW_MONO_FONT` | `monospace` | Font family name | Default font family for code blocks and monospace elements. |

@@ -212,7 +212,8 @@ def _save_local_backup(document: dict[str, Any]) -> str | None:
 
         payload = json.dumps(document, indent=2, ensure_ascii=False)
         temp_path = backup_dir / f".tmp_{backup_path.name}"
-        with open(temp_path, "w", encoding="utf-8") as f:
+        fd = os.open(temp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(payload)
             f.flush()
             os.fsync(f.fileno())

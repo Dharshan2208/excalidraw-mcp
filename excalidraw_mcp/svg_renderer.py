@@ -13,6 +13,8 @@ from typing import Any
 
 from excalidraw_mcp.renderer import _compute_bounds
 
+MAX_SVG_DIMENSION = 16_384.0
+
 SAFE_COLOR_PATTERN = re.compile(
     r"^(?:none|transparent|currentColor|#[0-9a-fA-F]{3,8}|(?:rgb|hsl)a?\([^)]+\)|[a-zA-Z]+)$"
 )
@@ -206,10 +208,18 @@ def render_scene_svg(
         canvas_bg = "#ffffff"
 
     min_x, min_y, max_x, max_y = _compute_bounds(elements)
-    content_w = max_x - min_x
-    content_h = max_y - min_y
+    content_w = max(0.0, max_x - min_x)
+    content_h = max(0.0, max_y - min_y)
     total_w = max(100.0, content_w + padding * 2.0)
     total_h = max(100.0, content_h + padding * 2.0)
+
+    out_w = total_w
+    out_h = total_h
+    max_side = max(out_w, out_h)
+    if max_side > MAX_SVG_DIMENSION:
+        scale_down = MAX_SVG_DIMENSION / max_side
+        out_w = max(1.0, out_w * scale_down)
+        out_h = max(1.0, out_h * scale_down)
 
     # World to SVG coordinate transformer
     def tx(x: float | int) -> float:
@@ -233,7 +243,7 @@ def render_scene_svg(
     svg_parts.append('<?xml version="1.0" encoding="UTF-8"?>\n')
     svg_parts.append(
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total_w:.2f} {total_h:.2f}" '
-        f'width="{total_w:.2f}" height="{total_h:.2f}">\n'
+        f'width="{out_w:.2f}" height="{out_h:.2f}">\n'
     )
     svg_parts.append(
         "  <defs>\n"
@@ -587,4 +597,4 @@ def render_scene_svg(
             svg_parts.append("  </text>\n")
 
     svg_parts.append("</svg>\n")
-    return "".join(svg_parts), total_w, total_h
+    return "".join(svg_parts), out_w, out_h

@@ -2,14 +2,17 @@
 
 import asyncio
 import atexit
+import ipaddress
 import json
 import logging
+import math
 import os
 import signal
 import socket
 import sys
 import threading
 from typing import Any
+import urllib.parse
 
 from starlette.applications import Starlette
 from starlette.responses import HTMLResponse, JSONResponse, Response
@@ -451,12 +454,34 @@ def uninstall_signal_handlers() -> None:
         _uninstall_signal_handlers()
 
 
+def _allow_remote_enabled() -> bool:
+    """Return True only when EXCALIDRAW_ALLOW_REMOTE is explicitly truthy."""
+    return os.environ.get("EXCALIDRAW_ALLOW_REMOTE", "").strip().lower() in ("1", "true", "yes")
+
+
+def _is_loopback_host(host: str) -> bool:
+    """Return True iff host resolves to a local loopback interface name or address."""
+    if host.strip().lower() in ("localhost", "127.0.0.1", "::1"):
+        return True
+    try:
+        return ipaddress.ip_address(host.strip()).is_loopback
+    except ValueError:
+        return False
+
+
+def _validate_bind_host(host: str) -> None:
+    if not _is_loopback_host(host) and not _allow_remote_enabled():
+        raise SceneError(
+            f"Binding to non-loopback address '{host}' is disabled by default for security. "
+            "Use 127.0.0.1 or set EXCALIDRAW_ALLOW_REMOTE=1"
+        )
+
+
 class LiveCanvasServer:
     """Manages the background Uvicorn live canvas server."""
 
     def __init__(self, service: Any, host: str = "127.0.0.1", port: int = 8080, auth_token: str | None = None):
-        if host in ("0.0.0.0", "::") and not os.environ.get("EXCALIDRAW_ALLOW_REMOTE"):
-            raise SceneError("Binding to 0.0.0.0 is disabled by default for security. Use 127.0.0.1 or set EXCALIDRAW_ALLOW_REMOTE=1")
+        _validate_bind_host(host)
         self.service = service
         self.host = host
         self.port = port
@@ -494,11 +519,29 @@ class LiveCanvasServer:
             token = auth_header[7:].strip()
         return bool(token and hmac.compare_digest(token, self.auth_token))
 
+    def _is_allowed_origin(self, origin: str | None) -> bool:
+        """Validate Origin header when present, rejecting null, empty, and cross-site origins."""
+        if origin is None:
+            return True
+        stripped = origin.strip()
+        if not stripped or stripped.lower() == "null":
+            return False
+        parsed = urllib.parse.urlparse(stripped)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        allowed = {"localhost", "127.0.0.1", "::1"}
+        if self.host and self.host not in ("0.0.0.0", "::"):
+            allowed.add(self.host.lower())
+        return parsed.hostname.lower() in allowed
+
     async def _handle_index(self, request):
         # Never inject cleartext auth_token into HTML client JavaScript (M-025)
         return HTMLResponse(HTML_PAGE)
 
     async def _handle_get_scene(self, request):
+        origin = request.headers.get("origin")
+        if not self._is_allowed_origin(origin):
+            return JSONResponse({"error": "Forbidden: unauthorized origin"}, status_code=403)
         if not self._verify_auth(request):
             return JSONResponse({"error": "Unauthorized: invalid or missing token"}, status_code=401)
         doc, rev = self.service.state.snapshot()
@@ -509,14 +552,9 @@ class LiveCanvasServer:
             return JSONResponse({"error": "Unauthorized: invalid or missing token"}, status_code=401)
 
         origin = request.headers.get("origin")
-        if origin:
-            import urllib.parse
-
-            parsed = urllib.parse.urlparse(origin)
-            allowed = {"localhost", "127.0.0.1", "::1", self.host.lower()}
-            if parsed.hostname and parsed.hostname.lower() not in allowed:
-                logger.warning("Rejected POST /api/scene from unauthorized origin: %s", origin)
-                return JSONResponse({"error": "Forbidden: unauthorized origin"}, status_code=403)
+        if not self._is_allowed_origin(origin):
+            logger.warning("Rejected POST /api/scene from unauthorized origin: %s", origin)
+            return JSONResponse({"error": "Forbidden: unauthorized origin"}, status_code=403)
 
         content_type = request.headers.get("content-type", "")
         if not content_type.lower().startswith("application/json"):
@@ -535,12 +573,25 @@ class LiveCanvasServer:
             return JSONResponse({"error": str(err)}, status_code=400)
 
     async def _handle_screenshot(self, request):
+        origin = request.headers.get("origin")
+        if not self._is_allowed_origin(origin):
+            return JSONResponse({"error": "Forbidden: unauthorized origin"}, status_code=403)
         if not self._verify_auth(request):
             return JSONResponse({"error": "Unauthorized: invalid or missing token"}, status_code=401)
         try:
-            doc, _ = self.service.state.snapshot()
             scale = float(request.query_params.get("scale", 1.0))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "scale must be a finite number between 0.25 and 4.0"}, status_code=400)
+        if not math.isfinite(scale) or not 0.25 <= scale <= 4.0:
+            return JSONResponse({"error": "scale must be a finite number between 0.25 and 4.0"}, status_code=400)
+        try:
             padding = int(request.query_params.get("padding", 40))
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "padding must be an integer between 0 and 200"}, status_code=400)
+        if not 0 <= padding <= 200:
+            return JSONResponse({"error": "padding must be an integer between 0 and 200"}, status_code=400)
+        try:
+            doc, _ = self.service.state.snapshot()
             png_bytes = render_scene_to_png(doc, scale=scale, padding=padding)
             return Response(png_bytes, media_type="image/png")
         except Exception as err:
@@ -562,14 +613,10 @@ class LiveCanvasServer:
 
     async def _handle_ws(self, websocket: WebSocket):
         origin = websocket.headers.get("origin")
-        if origin:
-            import urllib.parse
-            parsed = urllib.parse.urlparse(origin)
-            allowed = {"localhost", "127.0.0.1", "::1", self.host.lower()}
-            if parsed.hostname and parsed.hostname.lower() not in allowed:
-                logger.warning("Rejected WebSocket connection from unauthorized origin: %s", origin)
-                await websocket.close(code=1008)
-                return
+        if not self._is_allowed_origin(origin):
+            logger.warning("Rejected WebSocket connection from unauthorized origin: %s", origin)
+            await websocket.close(code=1008)
+            return
 
         if self.auth_token:
             import hmac
@@ -596,9 +643,16 @@ class LiveCanvasServer:
                 try:
                     data = json.loads(msg_text)
                     if data.get("type") == "update" and "scene" in data:
-                        self.service.state.replace(data["scene"])
+                        self.service.state.replace(
+                            data["scene"],
+                            expected_revision=data.get("expected_revision"),
+                        )
                 except Exception as err:
                     logger.warning("Error processing websocket client update: %s", err)
+                    try:
+                        await websocket.send_text(json.dumps({"type": "error", "error": str(err)}))
+                    except Exception:
+                        pass
         except WebSocketDisconnect:
             pass
         finally:
@@ -687,6 +741,7 @@ class LiveCanvasServer:
                 }
 
             if host is not None:
+                _validate_bind_host(host)
                 self.host = host
             if port is not None:
                 self.port = port

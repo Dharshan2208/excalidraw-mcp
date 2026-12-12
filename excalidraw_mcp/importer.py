@@ -4,7 +4,6 @@ import base64
 import io
 import json
 import os
-import re
 import tempfile
 import uuid
 from pathlib import Path
@@ -57,39 +56,20 @@ def _extract_from_png_bytes(png_bytes: bytes) -> dict[str, Any]:
 
 
 def _extract_from_obsidian_markdown(text: str) -> dict[str, Any]:
-    """Extract Excalidraw scene JSON from Obsidian .excalidraw.md format."""
-    from .obsidian import parse_obsidian_markdown
+    """Extract Excalidraw scene JSON from Obsidian .excalidraw.md format in linear time."""
+    from .obsidian import extract_fenced_blocks, parse_obsidian_markdown
 
     try:
         return parse_obsidian_markdown(text)
     except Exception:
         pass
 
-    # Pattern 1: Fenced code block under ## Drawing or # Excalidraw Data
-    fenced_match = re.search(
-        r"```(?:json|json:excalidraw|excalidraw)\s*(\{.*?\})\s*```",
-        text,
-        re.DOTALL | re.IGNORECASE,
-    )
-    if fenced_match:
+    for block in extract_fenced_blocks(text):
+        stripped = block.strip()
+        if not stripped.startswith("{"):
+            continue
         try:
-            return json.loads(fenced_match.group(1))
-        except Exception:
-            pass
-
-    # Pattern 2: Block under ## Drawing
-    drawing_match = re.search(r"## Drawing\s*```[a-z:]*\s*(\{.*?\})\s*```", text, re.DOTALL)
-    if drawing_match:
-        try:
-            return json.loads(drawing_match.group(1))
-        except Exception:
-            pass
-
-    # Pattern 3: Any JSON block containing "elements" and "type": "excalidraw"
-    all_json_blocks = re.findall(r"```(?:json)?[ \t]*\n(\{.*?\})\n```", text, re.DOTALL)
-    for block in all_json_blocks:
-        try:
-            parsed = json.loads(block)
+            parsed = json.loads(stripped)
             if isinstance(parsed, dict) and ("elements" in parsed or parsed.get("type") == "excalidraw"):
                 return parsed
         except Exception:

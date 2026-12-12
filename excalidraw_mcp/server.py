@@ -1,7 +1,9 @@
 """MCP adapters; each server owns an explicit scene service."""
 
 from hashlib import sha256
+import hmac
 import json
+import os
 from typing import Annotated, Any, Literal
 
 import anyio
@@ -1163,6 +1165,78 @@ def create_server(
 
     _compact_registered_tool_schemas(mcp)
 
+    class _HttpSecurityAndSessionMiddleware:
+        """Enforce optional bearer auth and isolate per-session Streamable HTTP state."""
+
+        def __init__(self, app: Any, scene_service: SceneService) -> None:
+            self.app = app
+            self.scene_service = scene_service
+
+        async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+            if scope.get("type") != "http":
+                await self.app(scope, receive, send)
+                return
+
+            from starlette.datastructures import Headers
+            from starlette.responses import JSONResponse
+            from excalidraw_mcp.service import reset_active_http_session, set_active_http_session
+
+            path = scope.get("path", "")
+            headers = Headers(scope=scope)
+            expected_token = os.environ.get("EXCALIDRAW_HTTP_TOKEN", "").strip()
+            if expected_token and path != "/health":
+                token = headers.get("x-auth-token")
+                auth_header = headers.get("authorization", "")
+                if auth_header.startswith("Bearer "):
+                    token = auth_header[7:].strip()
+                if not token or not hmac.compare_digest(token, expected_token):
+                    resp = JSONResponse({"error": "Unauthorized: invalid or missing token"}, status_code=401)
+                    await resp(scope, receive, send)
+                    return
+
+            raw_sid = headers.get("mcp-session-id")
+            sid = raw_sid.strip() if raw_sid and raw_sid.strip() else None
+            method = scope.get("method", "").upper()
+            token_ctx = set_active_http_session(sid)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                reset_active_http_session(token_ctx)
+                if method == "DELETE" and sid:
+                    self.scene_service.close_session(sid)
+
+    orig_http_app = mcp.http_app
+
+    def _secured_http_app(*args: Any, **kwargs: Any) -> Any:
+        from starlette.middleware import Middleware
+
+        if not kwargs.get("host_origin_protection"):
+            allow_remote = os.environ.get("EXCALIDRAW_ALLOW_REMOTE", "").strip().lower() in (
+                "1",
+                "true",
+                "yes",
+            )
+            kwargs["host_origin_protection"] = "auto" if allow_remote else True
+        if kwargs.get("allowed_hosts") is None:
+            env_hosts = [
+                h.strip() for h in os.environ.get("EXCALIDRAW_HTTP_ALLOWED_HOSTS", "").split(",") if h.strip()
+            ]
+            if env_hosts:
+                kwargs["allowed_hosts"] = env_hosts
+        if kwargs.get("allowed_origins") is None:
+            env_origins = [
+                o.strip() for o in os.environ.get("EXCALIDRAW_HTTP_ALLOWED_ORIGINS", "").split(",") if o.strip()
+            ]
+            if env_origins:
+                kwargs["allowed_origins"] = env_origins
+
+        existing_mw = list(kwargs.get("middleware") or [])
+        existing_mw.append(Middleware(_HttpSecurityAndSessionMiddleware, scene_service=service))
+        kwargs["middleware"] = existing_mw
+        return orig_http_app(*args, **kwargs)
+
+    mcp.http_app = _secured_http_app  # type: ignore[method-assign]
+
     @mcp.custom_route("/health", methods=["GET"])
     async def health_check(request: Any) -> Any:
         """Health check endpoint for container probes and uptime monitors."""
@@ -1284,11 +1358,12 @@ def main(argv: list[str] | None = None) -> None:
     opts = parse_cli_args(args)
 
     if opts.transport == "streamable-http":
-        if not _is_loopback_host(opts.host):
+        has_token = bool(os.getenv("EXCALIDRAW_HTTP_TOKEN", "").strip())
+        if not _is_loopback_host(opts.host) and not has_token:
             sys.stderr.write(
                 f"WARNING: Excalidraw MCP server is binding to non-loopback address '{opts.host}'. "
-                "The server does not enforce authentication. Ensure it is protected by a network firewall, "
-                "reverse proxy, or VPC boundary.\n"
+                "The server does not enforce authentication without EXCALIDRAW_HTTP_TOKEN. "
+                "Ensure it is protected by a network firewall, reverse proxy, or VPC boundary.\n"
             )
             sys.stderr.flush()
 

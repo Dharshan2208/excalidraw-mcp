@@ -40,8 +40,10 @@ def serialize_obsidian_markdown(document: dict[str, Any]) -> str:
             raw_text = str(el["text"]).strip()
             eid = el.get("id", "")
             if raw_text and eid:
-                # Sanitize %% delimiters to prevent breaking out of Obsidian comment blocks
-                safe_text = raw_text.replace("%%", "% %")
+                # Sanitize %% delimiters iteratively to prevent breakout on runs like %%%%
+                safe_text = raw_text
+                while "%%" in safe_text:
+                    safe_text = safe_text.replace("%%", "% %")
                 # Sanitize newlines for block reference format
                 single_line = " ".join(safe_text.splitlines())
                 text_lines.append(f"{single_line} ^{eid}")
@@ -61,29 +63,58 @@ def serialize_obsidian_markdown(document: dict[str, Any]) -> str:
     return "".join(parts)
 
 
+def extract_fenced_blocks(content: str) -> list[str]:
+    """Scan fenced markdown code blocks in O(N) without regex backtracking."""
+    blocks: list[str] = []
+    in_block = False
+    buf: list[str] = []
+    for line in content.splitlines():
+        stripped = line.strip()
+        if not in_block:
+            if stripped.startswith("```"):
+                lang = stripped[3:].strip().lower()
+                if lang in ("", "json", "json:excalidraw", "excalidraw"):
+                    in_block = True
+                    buf = []
+        else:
+            if stripped == "```":
+                blocks.append("\n".join(buf))
+                in_block = False
+                buf = []
+            else:
+                buf.append(line)
+    return blocks
+
+
 def parse_obsidian_markdown(content: str) -> dict[str, Any]:
     """Extract and parse the Excalidraw document JSON from an Obsidian .excalidraw.md file."""
     if not isinstance(content, str) or not content.strip():
         raise ValueError("Obsidian markdown content cannot be empty")
 
-    # Match drawing section if present
-    drawing_section = content
-    drawing_match = re.search(r"#{1,3}\s*Drawing\s*\n([\s\S]*)", content, re.IGNORECASE)
-    if drawing_match:
-        drawing_section = drawing_match.group(1)
+    from excalidraw_mcp.config import max_scene_bytes
 
-    # Match the ```json ... ``` code block inside the Drawing section
-    match = re.search(r"```(?:json|json:excalidraw|excalidraw)?\s*\n([\s\S]*?)\n```", drawing_section)
-    if not match:
-        # Fallback to searching entire content
-        match = re.search(r"```(?:json|json:excalidraw|excalidraw)?\s*\n([\s\S]*?)\n```", content)
+    limit = max_scene_bytes()
+    if len(content.encode("utf-8")) > limit:
+        raise ValueError(f"Obsidian markdown content exceeds maximum size ({limit} bytes)")
 
-    if not match:
+    drawing_match = re.search(r"^[ \t]*#{1,3}[ \t]+Drawing[ \t]*$", content, re.IGNORECASE | re.MULTILINE)
+    search_sections = [content[drawing_match.end():], content] if drawing_match else [content]
+
+    candidate_blocks: list[str] = []
+    for section in search_sections:
+        for block in extract_fenced_blocks(section):
+            stripped = block.strip()
+            if stripped:
+                candidate_blocks.append(stripped)
+                break
+        if candidate_blocks:
+            break
+
+    if not candidate_blocks:
         raise ValueError("Invalid Obsidian Excalidraw file: could not find embedded JSON code block")
 
-    json_str = match.group(1).strip()
     try:
-        data = json.loads(json_str)
+        data = json.loads(candidate_blocks[0])
     except json.JSONDecodeError as exc:
         raise ValueError(f"Failed to decode Excalidraw JSON in Obsidian file: {exc}") from exc
 
