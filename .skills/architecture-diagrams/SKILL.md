@@ -1,195 +1,51 @@
 ---
 name: architecture-diagrams
-description: Design and implement production-grade system, cloud, distributed services, and infrastructure architecture diagrams using the exca-mcp MCP server. Use when creating multi-tier backend architectures, microservices topologies, cloud infrastructure, trust and deployment boundaries, or database persistence diagrams with frames, side columns, and explicit protocol connectors.
+description: Construct software architecture, C4, cloud infrastructure, microservice topology, database schema, and network diagrams with frames, semantic tiers, code blocks, and bound orthogonal connectors. Use whenever designing or editing technical system topologies after scoping the diagram plan.
 ---
 
-# Architecture Diagrams — Multi-Tier System Design
+# Architecture & System Diagrams
 
-## Overview
-Architectural diagrams model real-world production systems: client tiers, API gateways, microservices, databases, caches, queues, and external cloud integrations. This skill provides the exact procedural rules, spatial coordinates, component shapes, and MCP tool invocations to construct human-crafted architecture diagrams.
+Build crisp, layered technical topologies where every subsystem lives inside a named frame, shapes own their bound labels, and connectors cleanly distinguish synchronous requests from async events.
 
----
+## Core Construction Sequence
 
-## 1. Architectural Tiering Standards
+1. **Lay Out Frames First (`add_frame`)**: Create deployment or trust boundaries (`Clients`, `API Edge`, `Core Services`, `Data & Messaging`, `External`) with `>= 40px` padding on all sides (`w` >= children span + `80px`, `h` >= children span + `90px`). Put `name` cleanly; frame styling uses `strokeColor`, `backgroundColor`, `fillStyle`.
+2. **Add Tiered Shapes (`create_shape` or `batch_mutate`)**:
+   - Use **exact parameter names**: `type="rectangle"|"ellipse"|"diamond"`, `x`, `y`, `w`, `h`, `label`, `font_family`, `font_size`, `roundness="adaptive"`, `roughness=1`, `frame_id`. Never pass `width`/`height` or `fontFamily` to `create_shape`.
+   - Prefer bound `label=` on `create_shape` instead of floating `add_text` so moving or resizing a box in Excalidraw moves its caption automatically.
+   - Standard sizes: Service (`w=160, h=70`), Database/Cache (`w=140, h=75`), Gateway (`w=180, h=65`).
+3. **Add Code Snippets When Helpful (`batch_mutate` `add_code_block`)**: Embed small JSON payloads, SQL schemas, or API routes alongside components inside architecture views (`language="json"|"sql"|"python"`).
+4. **Connect Boundaries & Dependencies (`create_connector`)**:
+   - Always use `create_connector(source_id=..., target_id=..., ...)` with explicit IDs or `batch_mutate` `"client:<id>"` refs so arrowheads snap dynamically when humans drag boxes later.
+   - Use **solid** connectors (`strokeStyle="solid"`, `elbowed=True`) for synchronous HTTP/gRPC/SQL calls.
+   - Use **dashed** connectors (`strokeStyle="dashed"`, `elbowed=True`) for Kafka/SQS/webhooks/async replication.
+   - Specify `source_face` / `target_face` (`"top"|"bottom"|"left"|"right"`) for fan-in/fan-out hubs so parallel lines enter cleanly on dedicated sides.
+5. **Title & Legend (`add_text`)**: Place a canvas title (`font_size=28`, `#1e1e1e`) above the top frame (`y - 60`) and subtitle (`font_size=14`, `#495057`) at `y - 25`.
 
-Arrange system components in strict logical tiers (Top-to-Bottom or Left-to-Right). Never intermingle presentation with persistence:
+## Editing an Existing Architecture Diagram
 
-1. **Tier 1 — Clients & Edge**: Web SPAs, mobile apps, CLI runners, IoT endpoints.
-2. **Tier 2 — Ingress & Security Gateway**: Reverse proxies (Envoy/Nginx), API gateways (Kong), load balancers (ALB), WAF.
-3. **Tier 3 — Application Services**: Microservices, domain workers, asynchronous event consumers.
-4. **Tier 4 — Persistence & State**: Relational databases (PostgreSQL), distributed caches (Redis), document stores, event logs (Kafka).
-5. **Tier 5 — External Systems**: Third-party APIs (Stripe, Twilio), external cloud backends, SaaS platforms.
+When extending or refactoring an existing system diagram:
+1. Call `inspect_scene(mode="find", type="frame")` and `inspect_scene(mode="summary")` to gather real IDs, bounds, and frame memberships.
+2. Insert new components inside existing frames via `create_shape(..., frame_id=...)` or resize the frame first with `update_element(element_id=frame_id, width=..., height=...)` so nothing clips outside frame bounds.
+3. Rewire or move nodes with `update_element(element_id=..., x=..., y=...)`; bound connectors automatically translate or reroute.
 
----
+## Good vs Bad Construction Example
 
-## 2. Frames for Boundaries & Isolation
-
-Use `add_frame` to represent physical and logical boundaries:
-- **Trust Boundaries**: DMZ, private subnets, secure enclave.
-- **Deployment Boundaries**: Kubernetes cluster, AWS VPC, Docker network.
-- **Subsystem Domains**: Billing subsystem, User Identity domain.
-
-```python
-# Create a tier frame container (Width: 1560px, Height: 160px)
-frame_result = await client.call_tool("add_frame", {
-    "name": "Tier 3 — Application Services",
-    "x": 100.0,
-    "y": 520.0,
-    "w": 1560.0,
-    "h": 160.0,
-})
-frame_id = frame_result["frame_id"]
+**Bad** (floating unlabeled boxes, raw disconnected arrow, tight coordinates):
+```json
+create_shape(type="rectangle", x=100, y=100, w=150, h=60)
+add_text(x=130, y=120, content="API")
+add_arrow(x=250, y=130, x2=350, y2=130)
 ```
 
----
-
-## 3. Shape & Styling Conventions
-
-| Role | Tool | Stroke Color | Background Fill | Roughness | Roundness |
-|---|---|---|---|---|---|
-| Client / UI | `create_shape` | `#1971c2` | `#e7f5ff` | `1` | `"round"` |
-| Gateway / Ingress | `create_shape` | `#0c8599` | `#e3fafc` | `1` | `"round"` |
-| Core Service | `create_shape` | `#5f3dc4` | `#f3f0ff` | `1` | `"round"` |
-| Database / Store | `create_shape` | `#2f9e44` | `#ebfbee` | `1` | `"round"` |
-| Event / Queue | `create_shape` | `#d9480f` | `#fff4e6` | `1` | `"round"` |
-| Security / Firewall | `create_shape` | `#c92a2a` | `#ffe3e3` | `1` | `"round"` |
-| External 3rd Party | `create_shape` | `#495057` | `#f1f3f5` | `1` | `"sharp"` |
-
----
-
-## 4. Why Primitives Outperform Shorthand
-
-While `generate_diagram(format="architecture")` is available for quick prototypes, **production diagrams must use Primitives (`add_frame`, `create_shape`, `create_connector`, or `batch_mutate`)**:
-1. `generate_diagram` styles all elements identically and only supports a single horizontal grid.
-2. Primitives allow per-tier framing, custom semantic colors per service, and exact coordinate snapping.
-3. `create_connector(source_id, target_id)` establishes dynamic arrow bindings that anchor perpendicularly to cardinal faces.
-
----
-
-## 5. Worked Example: 3-Tier Microservice Architecture
-
-Copy-pasteable workflow using verified MCP tool calls:
-
-```python
-# 1. Clear working canvas
-await client.call_tool("clear", {})
-
-# 2. Add Diagram Title
-await client.call_tool("add_text", {
-    "content": "E-Commerce Core Platform — Production Architecture",
-    "x": 100.0,
-    "y": 40.0,
-    "font_size": 24,
-})
-
-# 3. Add Tier 1 Frame (Clients)
-t1_frame = await client.call_tool("add_frame", {
-    "name": "Tier 1 — Presentation Layer",
-    "x": 100.0, "y": 140.0, "w": 1200.0, "h": 130.0,
-})
-
-# 4. Add Tier 1 Component
-client_box = await client.call_tool("create_shape", {
-    "type": "rectangle",
-    "label": "Web Client\nNext.js SPA",
-    "x": 160.0, "y": 175.0, "w": 240.0, "h": 70.0,
-    "frame_id": t1_frame["frame_id"],
-    "strokeColor": "#1971c2", "backgroundColor": "#e7f5ff",
-    "fillStyle": "solid", "roundness": "round", "roughness": 1,
-})
-
-# 5. Add Tier 2 Frame (Gateway & Services)
-t2_frame = await client.call_tool("add_frame", {
-    "name": "Tier 2 — Ingress & Microservices",
-    "x": 100.0, "y": 320.0, "w": 1200.0, "h": 140.0,
-})
-
-gateway_box = await client.call_tool("create_shape", {
-    "type": "rectangle",
-    "label": "Kong API Gateway\nRate Limiting • JWT Auth",
-    "x": 160.0, "y": 355.0, "w": 260.0, "h": 75.0,
-    "frame_id": t2_frame["frame_id"],
-    "strokeColor": "#0c8599", "backgroundColor": "#e3fafc",
-    "fillStyle": "solid", "roundness": "round", "roughness": 1,
-})
-
-order_svc = await client.call_tool("create_shape", {
-    "type": "rectangle",
-    "label": "Order Service\nGo • gRPC Engine",
-    "x": 560.0, "y": 355.0, "w": 240.0, "h": 75.0,
-    "frame_id": t2_frame["frame_id"],
-    "strokeColor": "#5f3dc4", "backgroundColor": "#f3f0ff",
-    "fillStyle": "solid", "roundness": "round", "roughness": 1,
-})
-
-# 6. Add Tier 3 Frame (Persistence)
-t3_frame = await client.call_tool("add_frame", {
-    "name": "Tier 3 — Storage & Caching",
-    "x": 100.0, "y": 510.0, "w": 1200.0, "h": 140.0,
-})
-
-db_box = await client.call_tool("create_shape", {
-    "type": "rectangle",
-    "label": "Orders Database\nPostgreSQL 16 HA Cluster",
-    "x": 560.0, "y": 545.0, "w": 260.0, "h": 75.0,
-    "frame_id": t3_frame["frame_id"],
-    "strokeColor": "#2f9e44", "backgroundColor": "#ebfbee",
-    "fillStyle": "solid", "roundness": "round", "roughness": 1,
-})
-
-# 7. Connect Components with Protocol Labels
-await client.call_tool("create_connector", {
-    "source_id": client_box["id"],
-    "target_id": gateway_box["id"],
-    "label": "HTTPS / TLS",
-    "elbowed": True,
-    "strokeStyle": "solid",
-    "strokeColor": "#1e1e1e",
-})
-
-await client.call_tool("create_connector", {
-    "source_id": gateway_box["id"],
-    "target_id": order_svc["id"],
-    "label": "gRPC RPC",
-    "elbowed": True,
-    "strokeStyle": "solid",
-    "strokeColor": "#5f3dc4",
-})
-
-await client.call_tool("create_connector", {
-    "source_id": order_svc["id"],
-    "target_id": db_box["id"],
-    "label": "SQL (Read/Write)",
-    "elbowed": True,
-    "strokeStyle": "solid",
-    "strokeColor": "#2f9e44",
-})
+**Good** (atomic `batch_mutate`, semantic fill, bound label, bound orthogonal connector):
+```json
+batch_mutate(operations=[
+  {"action": "add_frame", "client_id": "edge", "name": "Edge Tier", "x": 60, "y": 100, "w": 460, "h": 170, "backgroundColor": "#f8f9fa", "strokeColor": "#868e96"},
+  {"action": "add_rectangle", "client_id": "gw", "x": 100, "y": 150, "w": 160, "h": 70, "label": "API Gateway\nEnvoy / TLS", "backgroundColor": "#e3fafc", "strokeColor": "#0c8599", "roundness": "adaptive", "frame_id": "client:edge"},
+  {"action": "add_rectangle", "client_id": "auth", "x": 320, "y": 150, "w": 160, "h": 70, "label": "Auth Service\nOAuth2 / JWT", "backgroundColor": "#e7f5ff", "strokeColor": "#1971c2", "roundness": "adaptive", "frame_id": "client:edge"},
+  {"action": "connect", "source_id": "client:gw", "target_id": "client:auth", "label": "gRPC validate", "elbowed": True, "source_face": "right", "target_face": "left"}
+])
 ```
 
----
-
-## 6. Connector Semantics
-
-- **Synchronous RPC / HTTP**: `strokeStyle="solid"`, dark stroke `#1e1e1e` or tier color.
-- **Asynchronous / Messaging / PubSub**: `strokeStyle="dashed"`, accent color `#d9480f`.
-- **Database Connection / Storage**: `strokeStyle="solid"`, green `#2f9e44`.
-- **Labels**: Always include concise protocol or active verbs (`"HTTPS"`, `"gRPC"`, `"Publishes event"`, `"SQL Query"`).
-
----
-
-## Workflow Chaining
-1. **Pre-requisite**: Load `diagram-planning` to define component counts, tiers, and palette.
-2. **Active Step**: Construct architecture frames, components, and connections as documented above.
-3. **Next Step**: Apply visual craftsmanship and grid spacing using `human-style-and-polish`.
-4. **Final Step**: Validate geometry and generate output using `verify-and-editable-handoff`.
-
----
-
-## Common Failures & Fixes
-
-| Failure Pattern | Root Cause | Immediate Fix |
-|---|---|---|
-| Floating text drifting when shape is moved | Calling `add_text` on top of a rectangle instead of `label` | Pass `label="Title\nSubtitle"` directly into `create_shape` so text is permanently centered and bound |
-| Frame child leaves frame on dragging | Creating shapes without `frame_id` | Always capture `frame_id` from `add_frame` and pass it to every child shape |
-| Arrows cutting through service boxes | Using straight arrows diagonally across intermediate tiers | Set `elbowed=True` in `create_connector` so Manhattan A* routes along clear $15\text{px}$ corridors |
-| Unbalanced box heights across a row | Guessing individual heights for each node | Set identical standard heights for peers in the same tier (e.g. `w=240.0, h=75.0`) |
+See [references/architecture-patterns.md](references/architecture-patterns.md) for reusable C4/microservice/event-driven coordinate templates.

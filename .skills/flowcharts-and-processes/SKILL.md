@@ -1,105 +1,50 @@
 ---
 name: flowcharts-and-processes
-description: Design clear, human-polished flowcharts, decision trees, CI/CD pipelines, and state machines with single starts, clear terminals, labeled decision branches, and clean loop routing. Use when creating flowcharts, business process flows, CI/CD pipelines, decision logic trees, or state transitions.
+description: Build clear flowcharts, branching decision trees, state machines, CI/CD pipelines, swimlanes, and step-by-step process diagrams. Use when visualizing conditional branching (diamonds), loop-backs, sequential workflows, or editing process steps rather than static service/database architecture.
 ---
 
-# Flowcharts and Processes
+# Flowcharts & Process Diagrams
 
-This skill guides the construction of readable, professional process diagrams and decision flows in Excalidraw. It eliminates messy spaghetti arrows, unlabeled branches, ambiguous decisions, and floating terminals.
+Design scannable execution flows with a single entry point, unambiguous branching diamonds, labeled branches, and non-crossing retry loops.
 
----
+## Structural Rules That Prevent Spaghetti Flows
 
-## 1. Core Principles of Human-Quality Flowcharts
+1. **Single Start Entry**: Create one rounded pill (`create_shape(type="rectangle", x=..., y=..., w=160, h=55, roundness="round", backgroundColor="#e6fcf5", strokeColor="#0ca678", label="Start: ...")`). Multiple entry points confuse readers about initialization order.
+2. **True Diamonds for Decisions**: Only conditional branches use `type="diamond"`. Size diamonds **at least `w=180, h=110`** so multi-word questions ending with `?` fit inside the tapered center without overflowing slanted edges.
+3. **Label Every Outlet Branch**: Every `create_connector` exiting a diamond MUST carry a `label=` (`"Yes"`, `"No"`, `"Retry"`, `"Timeout"`, `"Valid"`). Unlabeled decision edges force readers to guess which path matches true/false.
+4. **Explicit Outcome Terminals**: End every branch at a rounded terminal pill:
+   - Success / Done: `backgroundColor="#ebfbee"`, `strokeColor="#2f9e44"`
+   - Abort / Error / Dead-letter: `backgroundColor="#fff5f5"`, `strokeColor="#e03131"`
+   - Action step: `backgroundColor="#e7f5ff"`, `strokeColor="#1971c2"`
+   - Async wait / Queue check: `backgroundColor="#fff9db"`, `strokeColor="#f08c00"`
+5. **Perimeter Routing for Loops & Retries**: Set `elbowed=True` (or `routing_mode="orthogonal"`) on branching/retry connectors. Route backward loops cleanly off the lateral perimeter (`source_face="left"` -> `target_face="left"` or `"right"` -> `"right"`) with `>= 60px` clearance from the main trunk so backward edges never bisect foreground steps.
+6. **Swimlanes (`add_frame`)**: For cross-actor workflows (Client / API / Worker / Reviewer), create parallel horizontal or vertical frames spaced cleanly apart before placing steps inside `frame_id`.
 
-1. **Exactly One Start Node**: Every flowchart begins at a single entry point. Use a pill-shaped rectangle (`create_shape(type="rectangle", roundness="round")`) with an inviting soft green tint (`#e6fcf5`, stroke `#0ca678`).
-2. **Distinct Terminals**: Never leave an execution branch hanging. End every path with a terminal shape:
-   - **Success / Completed**: Green tint (`backgroundColor: "#ebfbee"`, `strokeColor: "#2b8a3e"`).
-   - **Failure / Abort / Quarantined**: Soft red tint (`backgroundColor: "#fff5f5"`, `strokeColor: "#c92a2a"`).
-3. **Diamonds Strictly for Decisions**: Only use `create_shape(type="diamond", ...)` for true conditional branching.
-   - Text must be an explicit question ending with a question mark (e.g., `"Auth Valid?"`, `"Cache Hit?"`).
-   - Every exiting connector MUST have an explicit label (`"Yes"`, `"No"`, `"Retry"`, `"Timeout"`).
-   - Size diamonds at least `180px` wide and `110px` high to ensure inscribed labels do not clip corners.
-4. **Consistent Primary Flow Direction**:
-   - Default to **Top-to-Bottom (TB)** for business logic, algorithms, and decision trees.
-   - Default to **Left-to-Right (LR)** for CI/CD pipelines, lifecycle stages, and multi-team handoffs.
-   - Never reverse the primary direction for mainline progress.
-5. **Clean Loop & Retry Routing**:
-   - Backward loops (retries, polls) must route around the exterior perimeter, never cutting straight through intervening nodes.
-   - Keep a minimum lateral clearance of `60px` from the main trunk corridor.
-6. **Elbowed Connectors**: Always set `elbowed=True` on `create_connector` tool calls to produce neat, 90-degree orthogonal paths.
+## Editing Existing Flowcharts
 
----
+To add a branch or fallback path in an existing flowchart:
+1. Run `inspect_scene(mode="find")` to locate upstream and downstream step IDs and their `x`/`y` coordinates.
+2. Shift downstream shapes cleanly using `batch_mutate` `"move"` operations (preserving `>= 80px` step gaps), then insert the new `diamond` step and rebind connectors via `delete` + `create_connector`.
+3. Finish with `auto_fix_layout(dry_run=True)` and `preview()`.
 
-## 2. Decision Tree & Tool Selection
+## Good vs Bad Flowchart Branching
 
-When rendering a flowchart or process:
-
-```
-Is it a standard linear flow or simple pipeline (< 8 nodes, no complex styling needed)?
-  ├── YES -> Use `generate_diagram(format="mermaid")` with direction TD or LR
-  │          Example: graph TD; Start([Start]) --> Check{Valid?}; Check -- Yes --> Done([Done]); Check -- No --> Fail([Fail])
-  └── NO  -> Use primitive tools (`create_shape`, `create_connector`, or `batch_mutate`)
-             Provides exact coordinate control, custom semantic colors, bound labels, and perimeter loop routing.
+**Bad** (small diamond causes text overflow, unlabeled exit arrows collide on trunk):
+```json
+create_shape(type="diamond", x=100, y=200, w=100, h=60, label="Token Valid Check Passed?")
+create_connector(source_id=d1, target_id=ok)
+create_connector(source_id=d1, target_id=err)
 ```
 
-*See [flowchart-patterns.md](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/flowcharts-and-processes/references/flowchart-patterns.md) for full layout dimensions and geometry templates.*
+**Good** (generous diamond, orthogonal face assignments, labeled branches, color-coded outcomes):
+```json
+batch_mutate(operations=[
+  {"action": "add_diamond", "client_id": "chk", "x": 110, "y": 200, "w": 200, "h": 120, "label": "Token Valid?", "backgroundColor": "#fff9db", "strokeColor": "#f08c00"},
+  {"action": "add_rectangle", "client_id": "ok", "x": 130, "y": 400, "w": 160, "h": 60, "roundness": "round", "label": "Allow Request", "backgroundColor": "#ebfbee", "strokeColor": "#2f9e44"},
+  {"action": "add_rectangle", "client_id": "err", "x": 400, "y": 230, "w": 160, "h": 60, "roundness": "round", "label": "Return 401", "backgroundColor": "#fff5f5", "strokeColor": "#e03131"},
+  {"action": "connect", "source_id": "client:chk", "target_id": "client:ok", "label": "Yes", "elbowed": True, "source_face": "bottom", "target_face": "top"},
+  {"action": "connect", "source_id": "client:chk", "target_id": "client:err", "label": "No", "elbowed": True, "source_face": "right", "target_face": "left"}
+])
+```
 
----
-
-## 3. Step-by-Step Execution Workflow
-
-### Step 1: Map Nodes and Coordinates
-Before calling tools, calculate bounding boxes:
-- **Trunk alignment**: Center all mainline steps along an axis (e.g., $X_{\text{center}} = 400$).
-- **Standard step**: Width `200px`, Height `60px` $\rightarrow$ `x = 300`.
-- **Diamond step**: Width `200px`, Height `110px` $\rightarrow$ `x = 300`.
-- **Vertical pitch**: Advance `120px` to `150px` between consecutive step centers.
-- **Branch offsets**: Place side branches at least `100px` away from the diamond edge ($X_{\text{branch}} \ge 580$).
-
-### Step 2: Render Shapes
-1. Create the single Start node (`create_shape`, `type: "rectangle"`, `roundness: "round"`).
-2. Create intermediate operation steps (`create_shape`, `type: "rectangle"`, `roundness: "adaptive"`).
-3. Create decision points (`create_shape`, `type: "diamond"`, `roughness: 1`).
-4. Create explicit terminal nodes for all outcomes.
-
-### Step 3: Connect Shapes with Labels
-1. Always use `create_connector(source_id, target_id)` which establishes automatic bound arrow endpoints.
-2. Set `elbowed=True` for clean orthogonal bends.
-3. Add explicit `label` arguments for all decision branches:
-   ```python
-   call_mcp_tool(
-       "excalidraw",
-       "create_connector",
-       {
-           "source_id": diamond_id,
-           "target_id": success_step_id,
-           "label": "Yes",
-           "elbowed": True,
-       },
-   )
-   ```
-
-### Step 4: Route Retry Loops Around Trunk
-For loops returning to an earlier stage:
-- If using `connect`, route via an intermediary invisible anchor or position the retry step in a dedicated side gutter column.
-- Verify connector paths do not intersect with text boxes.
-
----
-
-## 4. Common Failures & Fixes
-
-| Failure Mode | Visual Defect | Immediate Correction |
-| :--- | :--- | :--- |
-| **Orphaned Branch** | Flow path stops abruptly at an action with no terminal. | Add an explicit end terminal (`"Completed"`, `"Cancelled"`, or `"Escalated"`). |
-| **Unlabeled Diamond Outlets** | Arrows leave a diamond without indicating which path is Yes or No. | Inspect `connect` calls and specify `label="Yes"` and `label="No"`. |
-| **Text Clipping in Diamonds** | Question text overflows diamond apex corners. | Expand diamond dimensions to at least `200x120px` or shorten text to 3-4 keywords. |
-| **Diagonal Arrow Clutter** | Straight diagonal arrows crossing through other boxes. | Enforce `elbowed=True` on all `connect` calls. |
-| **Loop Slicing Trunk Nodes** | Retry arrow cuts through boxes between step 5 and step 2. | Place retry buffer node in a side lane ($X \ge 600$) and connect via the lane. |
-
----
-
-## 5. Workflow Integration
-
-- **Previous Stage**: Use [diagram-planning](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/diagram-planning/SKILL.md) to define branching logic, node counts, and flow direction.
-- **Next Stage**: Proceed to [human-style-and-polish](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/human-style-and-polish/SKILL.md) to refine typography, corner rounding, and hand-drawn strokes.
-- **Final Stage**: Conclude with [verify-and-editable-handoff](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/verify-and-editable-handoff/SKILL.md) to run geometry diagnostics and verify visual layout via PNG preview.
+See [references/flowchart-patterns.md](references/flowchart-patterns.md) for retry loops, CI/CD pipelines, and swimlane coordinate templates.

@@ -45,7 +45,7 @@ class SkillsInstallerTests(unittest.TestCase):
             validate_target_dir("/")
 
     def test_install_to_nonexistent_directory(self):
-        """Verify installation creates all 6 skills and 6 references in a fresh directory."""
+        """Verify installation creates all 5 skills and 6 references in a fresh directory."""
         with tempfile.TemporaryDirectory() as td:
             target = Path(td) / "new_skills"
             self.assertFalse(target.exists())
@@ -54,12 +54,12 @@ class SkillsInstallerTests(unittest.TestCase):
             self.assertTrue(result.success)
             self.assertEqual(len(result.errors), 0)
 
-            # 6 SKILL.md files + 6 reference files = 12 total files
-            self.assertEqual(len(result.installed_files), 12)
+            # 5 SKILL.md files + 6 reference files = 11 total files
+            self.assertEqual(len(result.installed_files), 11)
             self.assertEqual(len(result.skipped_files), 0)
             self.assertEqual(len(result.overwritten_files), 0)
 
-            # Verify all 6 skills exist
+            # Verify all 5 skills exist
             for skill_name in EXPECTED_SKILLS:
                 skill_md = target / skill_name / "SKILL.md"
                 self.assertTrue(skill_md.is_file(), f"Missing {skill_md}")
@@ -82,7 +82,7 @@ class SkillsInstallerTests(unittest.TestCase):
             result = execute_installation(target, force=False, dry_run=True)
             self.assertTrue(result.success)
             self.assertTrue(result.dry_run)
-            self.assertEqual(len(result.installed_files), 12)
+            self.assertEqual(len(result.installed_files), 11)
 
             # Crucial check: target directory must NOT be created
             self.assertFalse(target.exists())
@@ -95,13 +95,13 @@ class SkillsInstallerTests(unittest.TestCase):
             # First install
             r1 = execute_installation(target, force=False)
             self.assertTrue(r1.success)
-            self.assertEqual(len(r1.installed_files), 12)
+            self.assertEqual(len(r1.installed_files), 11)
 
             # Second install (idempotent run)
             r2 = execute_installation(target, force=False)
             self.assertTrue(r2.success)
             self.assertEqual(len(r2.installed_files), 0)
-            self.assertEqual(len(r2.skipped_files), 12)
+            self.assertEqual(len(r2.skipped_files), 11)
             self.assertEqual(len(r2.overwritten_files), 0)
 
     def test_skip_modified_user_files_without_force(self):
@@ -200,7 +200,7 @@ class SkillsInstallerTests(unittest.TestCase):
             self.assertEqual(run_install_skills_cli(["--list"]), 0)
             out = fake_out.getvalue()
             self.assertIn("Available Agent Skills", out)
-            self.assertIn("Total: 6 skills", out)
+            self.assertIn("Total: 5 skills", out)
 
         # Missing --target argument
         with patch("sys.stderr", new=io.StringIO()) as fake_err:
@@ -240,7 +240,7 @@ class SkillsInstallerTests(unittest.TestCase):
                 # Frontmatter checks
                 self.assertIn("name: excalidraw", skill_file_plan.content)
                 self.assertIn("description:", skill_file_plan.content)
-                self.assertIn("## Role", skill_file_plan.content)
+                self.assertIn("create_shape", skill_file_plan.content)
 
                 # 3. Dry run
                 res_dry = execute_installation(force=False, dry_run=True, is_claude=True)

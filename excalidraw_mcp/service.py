@@ -573,13 +573,15 @@ class SceneService:
             )
         document, revision = self.state.snapshot()
         elements = [el for el in document["elements"] if not el.get("isDeleted")]
+        has_more = offset + limit < len(elements)
         return {
             "revision": revision,
             "total": len(elements),
             "offset": offset,
             "limit": limit,
             "elements": elements[offset : offset + limit],
-            "has_more": offset + limit < len(elements),
+            "has_more": has_more,
+            "next_offset": (offset + limit) if has_more else None,
         }
 
     def list_saved_scenes(self):
@@ -1810,8 +1812,11 @@ class SceneService:
         element_id=None,
         connected_to=None,
         include_bound_labels=False,
+        offset=0,
         limit=50,
     ):
+        if isinstance(offset, bool) or not isinstance(offset, int) or offset < 0:
+            raise SceneError("offset must be a non-negative integer")
         if (
             limit is not None
             and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 200)
@@ -1915,9 +1920,16 @@ class SceneService:
 
             matches.append(summary)
 
+        total = len(matches)
+        eff_limit = limit if limit is not None else 50
+        has_more = offset + eff_limit < total
         return {
-            "total": len(matches),
-            "matches": matches[:limit],
+            "total": total,
+            "offset": offset,
+            "limit": eff_limit,
+            "has_more": has_more,
+            "next_offset": (offset + eff_limit) if has_more else None,
+            "matches": matches[offset : offset + eff_limit],
             "revision": revision,
         }
 
@@ -2262,7 +2274,12 @@ class SceneService:
                     elbowed = op.get("elbowed")
                     op_routing_mode = op.get("routing_mode")
                     if op_routing_mode is None:
-                        eff_op_mode = "orthogonal" if elbowed is True else "auto"
+                        if elbowed is True:
+                            eff_op_mode = "orthogonal"
+                        elif elbowed is False:
+                            eff_op_mode = "straight"
+                        else:
+                            eff_op_mode = "auto"
                     else:
                         eff_op_mode = op_routing_mode
                     style = {
@@ -2290,7 +2307,7 @@ class SceneService:
                         )
                         and v is not None
                     }
-                    if eff_op_mode in ("orthogonal", "curved"):
+                    if eff_op_mode in ("orthogonal", "curved", "auto"):
                         from .routing import build_scene_routing_context, route_connector_scene_aware
 
                         ctx = build_scene_routing_context(list(index.values()))
@@ -2390,88 +2407,8 @@ class SceneService:
                         raise SceneError(
                             f"Operation {i} (move): element_id, finite x and y are required"
                         )
-                    el = _require(index, eid)
-                    if el.get("locked"):
-                        raise SceneError(
-                            f"Operation {i} (move): cannot move locked element '{eid}'"
-                        )
-                    if el.get("containerId"):
-                        raise SceneError(
-                            "Move the label's container instead of moving bound text independently"
-                        )
-                    dx, dy = x - el["x"], y - el["y"]
-                    if dx or dy:
-                        if el["type"] == "arrow" and el.get("elbowed"):
-                            raise SceneError(
-                                "Moving elbowed arrows is not supported yet"
-                            )
-                        grouped_members = []
-                        if el.get("groupIds"):
-                            target_groups = set(el["groupIds"])
-                            for other in index.values():
-                                if other["id"] != eid and any(
-                                    g in target_groups for g in other.get("groupIds", [])
-                                ):
-                                    if other.get("locked"):
-                                        raise SceneError(
-                                            f"Operation {i} (move): cannot move locked element '{other['id']}' in group"
-                                        )
-                                    grouped_members.append(other)
-                        _translate(el, dx, dy)
-                        moved_targets = {eid}
-                        owned_labels = {
-                            lbl["containerId"]: lbl
-                            for lbl in index.values()
-                            if lbl.get("containerId")
-                        }
-                        for member in grouped_members:
-                            _translate(member, dx, dy)
-                            moved_targets.add(member["id"])
-                        if el["type"] == "frame":
-                            for child in index.values():
-                                if child.get("frameId") == eid:
-                                    if child.get("locked"):
-                                        raise SceneError(
-                                            f"Operation {i} (move): cannot move locked element '{child['id']}' in frame"
-                                        )
-                                    _translate(child, dx, dy)
-                                    moved_targets.add(child["id"])
-                        for lbl in index.values():
-                            if lbl.get("containerId") in moved_targets:
-                                _translate(lbl, dx, dy)
-                                moved_targets.add(lbl["id"])
-                        if el["type"] == "arrow":
-                            el["startBinding"] = None
-                            el["endBinding"] = None
-                        for conn in index.values():
-                            if conn["type"] != "arrow" or conn["id"] in moved_targets:
-                                continue
-                            start = (
-                                (conn.get("startBinding") or {}).get("elementId")
-                                in moved_targets
-                            )
-                            end = (
-                                (conn.get("endBinding") or {}).get("elementId")
-                                in moved_targets
-                            )
-                            if start or end:
-                                _move_arrow_endpoints(conn, dx, dy, start, end)
-                                lbl = owned_labels.get(conn["id"])
-                                if lbl:
-                                    _translate(
-                                        lbl,
-                                        dx * (int(start) + int(end)) / 2,
-                                        dy * (int(start) + int(end)) / 2,
-                                    )
-                    results.append(
-                        {
-                            "action": "move",
-                            "status": "moved",
-                            "element_id": eid,
-                            "x": x,
-                            "y": y,
-                        }
-                    )
+                    move_res = _apply_move(index, eid, x, y)
+                    results.append({"action": "move", **move_res})
 
                 elif action == "resize":
                     eid = resolve(op.get("element_id"))
@@ -2495,34 +2432,8 @@ class SceneService:
                         raise SceneError(
                             f"Operation {i} (resize): element_id, positive width and height required"
                         )
-                    el = _require(index, eid)
-                    if el.get("locked"):
-                        raise SceneError(
-                            f"Operation {i} (resize): cannot resize locked element '{eid}'"
-                        )
-                    if el["type"] not in (*SHAPES, "frame"):
-                        raise SceneError(
-                            f"Operation {i} (resize): only rectangle, ellipse, diamond, frame can be resized"
-                        )
-                    el["width"], el["height"] = w, h
-                    lbl = _label_for(index, eid)
-                    if lbl:
-                        _center_label(lbl, el)
-                    for conn in index.values():
-                        if conn["type"] == "arrow" and any(
-                            (conn.get(end) or {}).get("elementId") == eid
-                            for end in ("startBinding", "endBinding")
-                        ):
-                            _reroute_connector(index, conn)
-                    results.append(
-                        {
-                            "action": "resize",
-                            "status": "resized",
-                            "element_id": eid,
-                            "width": w,
-                            "height": h,
-                        }
-                    )
+                    resize_res = _apply_resize(index, eid, w, h)
+                    results.append({"action": "resize", **resize_res})
 
                 elif action == "update_element":
                     eid = resolve(op.get("element_id"))
@@ -2535,9 +2446,28 @@ class SceneService:
                         raise SceneError(
                             f"Operation {i} (update_element): cannot update locked element '{eid}'"
                         )
+                    extra_result = {}
+                    w_val = op.get("w") if op.get("w") is not None else op.get("width")
+                    h_val = op.get("h") if op.get("h") is not None else op.get("height")
+                    if w_val is not None or h_val is not None:
+                        target_w = w_val if w_val is not None else el.get("width", 100)
+                        target_h = h_val if h_val is not None else el.get("height", 100)
+                        extra_result.update(_apply_resize(index, eid, target_w, target_h))
+                    x_val = op.get("x")
+                    y_val = op.get("y")
+                    if x_val is not None or y_val is not None:
+                        target_x = x_val if x_val is not None else el.get("x", 0)
+                        target_y = y_val if y_val is not None else el.get("y", 0)
+                        extra_result.update(_apply_move(index, eid, target_x, target_y))
+
                     label = op.get("label")
                     f_fam = op.get("font_family")
                     f_size = op.get("font_size")
+                    routing_mode = op.get("routing_mode")
+                    if routing_mode is not None and routing_mode not in ("auto", "orthogonal", "straight", "curved"):
+                        raise SceneError(
+                            f"Operation {i} (update_element): routing_mode must be auto, orthogonal, straight, or curved"
+                        )
                     style_keys = (
                         "strokeColor",
                         "backgroundColor",
@@ -2562,6 +2492,13 @@ class SceneService:
                             updates["roundness"] = r
                     if op.get("elbowed") is not None:
                         updates["elbowed"] = bool(op["elbowed"])
+                    if routing_mode is not None:
+                        if routing_mode == "orthogonal":
+                            updates["elbowed"] = True
+                        elif routing_mode in ("straight", "curved"):
+                            updates["elbowed"] = False
+                        if routing_mode == "curved" and "roundness" not in updates:
+                            updates["roundness"] = {"type": 2}
                     target_frame_id = resolve(op.get("frame_id"))
                     if target_frame_id is not None:
                         if target_frame_id == "":
@@ -2575,8 +2512,10 @@ class SceneService:
                             tgt_lbl = _label_for(index, eid)
                             if tgt_lbl:
                                 tgt_lbl["frameId"] = target_frame_id
-                    if el["type"] == "frame" and label is not None:
-                        el["name"] = label
+                    if el["type"] == "frame":
+                        if label is not None:
+                            el["name"] = label
+                        el.update(updates)
                     elif el["type"] == "text":
                         from .fonts import measure_text_dimensions
 
@@ -2726,8 +2665,22 @@ class SceneService:
                                     el["width"], el["height"] = new_w, new_h
                             _center_label(target, el)
                         el.update(updates)
+                        if el.get("type") == "arrow" and (
+                            routing_mode is not None or op.get("elbowed") is not None
+                        ):
+                            from .routing import set_arrow_routing_mode
+
+                            eff_mode = routing_mode or (
+                                "orthogonal" if op.get("elbowed") else "straight"
+                            )
+                            set_arrow_routing_mode(el, eff_mode)
+                            if (el.get("startBinding") or {}).get("elementId") and (
+                                el.get("endBinding") or {}
+                            ).get("elementId"):
+                                _reroute_connector(index, el)
                     results.append(
                         {
+                            **extra_result,
                             "action": "update_element",
                             "status": "updated",
                             "element_id": eid,

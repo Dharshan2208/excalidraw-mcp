@@ -1,105 +1,54 @@
 ---
 name: diagram-planning
-description: Formulate a structured architectural plan before invoking any Excalidraw MCP creation tool. Use when an agent receives any diagram request (architecture, flowchart, data pipeline, system design) to determine diagram type, audience, layout tiers, flow direction, node density limits, entry tool selection, and semantic color palette before drawing.
+description: Plan Excalidraw diagrams upfront before creating elements or choosing tools. Use whenever starting a new architecture diagram, flowchart, system overview, or modifying an unfamiliar existing scene where scope, node inventory, tier structure, 60-30-10 color palette, or tool choice (`create_shape`/`batch_mutate` vs `generate_diagram`) needs to be decided first.
 ---
 
-# Diagram Planning — Pre-Drawing Architecture Plan
+# Diagram Planning
 
-## Overview
-Never invoke diagram tools without an upfront plan. Unplanned element creation causes wire crossing, overlapping containers, inconsistent spacing, and cognitive overload. This skill transforms a user prompt into a concrete 5-point execution plan.
+Produce a brief written blueprint before placing shapes on the canvas. Five minutes of structure upfront prevents overlapping frames, crossed connectors, and full-canvas redraws later.
 
----
+## 1. Identify Goal, Scope, and Entry Path
 
-## The 5-Step Planning Procedure
+Choose the entry workflow based on what the user already has:
 
-Follow these 5 steps sequentially before invoking any tool:
+1. **New multi-tier architecture or rich diagram**: Use `batch_mutate` (or `add_frame` + `create_shape` + `create_connector`) with explicit coordinates, semantic fills, and frame containers.
+2. **Quick flowchart / DAG (`EXCALIDRAW_TOOLSET=full` only)**: Use `generate_diagram(format="mermaid", ...)` for `flowchart` or `graph` syntax, or `format="architecture"` / `"graph"`, then inspect and refine. Mermaid supports `flowchart`/`graph` only — build sequence, ER, state, and custom C4 layouts directly with primitives.
+3. **Modifying or extending an existing scene**: Read first (`inspect_scene(mode="summary")`, `inspect_scene(mode="find")`, or `preview()`), plan minimal diffs (`update_element`, `create_connector`, `delete`, or `batch_mutate`), and preserve untouched clusters.
 
-### 1. Identify Diagram Type & Target Audience
-- **System / Software Architecture**: High-level component interactions, deployment tiers, microservices, cloud topologies. Target: Engineering leads, design review boards, system architects. $\rightarrow$ Chain to `architecture-diagrams`.
-- **Flowchart / Process / Pipeline**: Conditional logic, decision trees, CI/CD pipelines, request lifecycles. Target: Developers, DevOps engineers, product managers. $\rightarrow$ Chain to `flowcharts-and-processes`.
-- **Entity / Data Flow Diagram**: Data transformations, event propagation, message queues. $\rightarrow$ Chain to `architecture-diagrams`.
+See [references/entry-tool-decision-tree.md](references/entry-tool-decision-tree.md) for the exact `core` vs `EXCALIDRAW_TOOLSET=full` matrix.
 
-### 2. Enumerate Components & Relationships
-- List all major components with their single-sentence responsibility and technology stack (e.g., `API Gateway (Kong / Envoy)`, `Order Service (Go / gRPC)`, `Primary DB (PostgreSQL 16)`).
-- List all directional connections with protocol or verb (e.g., `Client -> Gateway via HTTPS`, `Gateway -> Service via gRPC`, `Service -> DB via SQL (read/write)`).
-- Separate internal system components from external dependencies (third-party APIs, SaaS, legacy systems).
+## 2. Node Inventory and Cognitive Density Cap
 
-### 3. Establish Layout Structure & Flow Direction
-- **Direction Rules**:
-  - **Top-to-Bottom (TB)**: Hierarchical architectures, client-server tiering, and operational workflows.
-  - **Left-to-Right (LR)**: Data processing pipelines, message streams, and time-sequential workflows.
-- **Tier Boundaries**: Group components into 3 to 6 logical tiers:
-  - Tier 1: Clients & Presentation Layer
-  - Tier 2: Edge, API Gateway & Ingress
-  - Tier 3: Core Services, Workers & Processing Engines
-  - Tier 4: Storage, Databases & Caches
-  - Tier 5: External Dependencies & 3rd-Party Integrations
-- **Side Columns / Cross-Cutting Concerns**: Place persistent side concerns (Auth/IAM, Observability/Logging, Telemetry) in dedicated vertical side columns rather than cutting through core tiers.
+- List every node, boundary frame, data store, and edge explicitly before emitting geometry.
+- **Target `<= 7` primary nodes per view or frame** (cognitive 7±2 limit so a viewer scans the whole diagram in one glance).
+- **Split above 12–15 total nodes**: Break larger topologies into a Level-1 System Overview plus focused Level-2 subsystem frames or separate `.excalidraw` files rather than cramming boxes into a spider-web.
+- Keep node labels concise (`1–3 words` title + optional short subtitle on line 2). Extended notes belong outside boxes as canvas annotations or markdown companions.
 
-### 4. Cap Density & Split Complex Diagrams
-- **Strict Density Limit**: Cap primary diagrams at **12 to 16 core nodes** (maximum 20).
-- **Split Rule**: If a system has $>16$ components, do not force them into a single congested canvas:
-  1. Produce a **System Context Diagram (L1)** showing major subsystems and external boundaries.
-  2. Produce focused **Subsystem Container Diagrams (L2)** for detailed internals.
-- **Inter-node Spacing Baseline**: Budget $60\text{px}-100\text{px}$ horizontal gap and $40\text{px}-80\text{px}$ vertical gap between shapes.
+## 3. Tiering and Reading Direction
 
-### 5. Select Entry Tool & Palette
-- **Tool Selection Decision**: See [Entry Tool Decision Tree](./references/entry-tool-decision-tree.md).
-  - Use **Primitives (`add_frame`, `create_shape`, `create_connector`, or `batch_mutate`)** for production multi-tier architecture diagrams where each layer has distinct colors, frames, and precise docking.
-  - Use **`generate_diagram(format="mermaid")`** for fast flowcharts, state transitions, or sequence trees.
-  - Use **`generate_diagram(format="architecture")`** only for simple single-tier component lists ($<6$ items).
-- **Semantic Palette Selection** (see `human-style-and-polish`):
-  - Neutral canvas: Background `#ffffff`, text/borders `#1e1e1e`.
-  - Blue (`#1971c2` stroke, `#e7f5ff` fill): Clients, UI, Frontend.
-  - Cyan (`#0c8599` stroke, `#e3fafc` fill): Gateways, Load Balancers, Ingress.
-  - Violet (`#5f3dc4` stroke, `#f3f0ff` fill): Backend Services, Microservices.
-  - Green (`#2f9e44` stroke, `#ebfbee` fill): Databases, Storage, Persistence.
-  - Orange (`#d9480f` stroke, `#fff4e6` fill): Queues, Event Streams, Workers.
-  - Red (`#c92a2a` stroke, `#ffe3e3` fill): Security boundaries, Firewalls, Alerts.
-  - Gray (`#495057` stroke, `#f1f3f5` fill): External third-party systems.
+Establish one consistent primary axis because mixed axes make dependencies hard to trace:
+- **Left-to-Right (LR)**: Request pipelines, event streams, CI/CD workflows, state machines.
+- **Top-to-Bottom (TB)**: Multi-tier client -> gateway -> service -> storage stacks, cloud infrastructure, decision trees.
 
----
+Standard spacing budget:
+- **Horizontal gap (`dx`)**: `80–100px` between sibling columns (`minimum 30px`).
+- **Vertical gap (`dy`)**: `60–80px` between tiers.
+- **Frame padding**: `>= 40px` around every child so frame titles and connector elbows have clean corridors.
 
-## Output of this Skill: The Planning Template
+## 4. Semantic 60-30-10 Palette Plan
 
-Before calling tools, write out the plan in this format:
+Assign colors by architectural role rather than decorating at random:
+- **60% Neutrals**: Canvas `#ffffff`, frame fill `#f8f9fa` (`strokeColor="#868e96"`), borders `#495057`, primary text `#1e1e1e`.
+- **30% Core Structure**: Primary services / steps `#e7f5ff` fill + `#1971c2` stroke; gateways `#e3fafc` fill + `#0c8599` stroke.
+- **10% Accents**: Databases / storage `#ebfbee` fill + `#2f9e44` stroke; queues / async `#fff9db` fill + `#f08c00` stroke; auth / external / failure `#fff5f5` fill + `#e03131` stroke.
 
-```text
-DIAGRAM EXECUTION PLAN
-1. Title: [Title of Diagram]
-2. Audience & Goal: [e.g. Design review of payment processing architecture]
-3. Layout & Direction: [e.g. Top-to-Bottom, 5 Tiers + 1 Observability side column]
-4. Component Roster (Count: [N <= 16]):
-   - Tier 1: Web Client, Mobile App
-   - Tier 2: Cloudflare CDN, Kong API Gateway
-   - Tier 3: Auth Service, Checkout Service, Payment Worker
-   - Tier 4: Redis Cache, PostgreSQL Cluster, Kafka Event Bus
-   - Tier 5: Stripe API, Bank Gateway
-   - Side Column: Prometheus & Datadog
-5. Selected Tool: Primitives (add_frame + create_shape + create_connector or batch_mutate)
-6. Palette:
-   - Clients: #1971c2 / #e7f5ff
-   - Edge: #0c8599 / #e3fafc
-   - Core: #5f3dc4 / #f3f0ff
-   - Data/Queues: #2f9e44 / #ebfbee and #d9480f / #fff4e6
-   - External: #495057 / #f1f3f5
-```
+## Good vs Bad Plan Example
 
----
+**Bad** (leaps straight into overlapping coordinates, floating arrows, unlabeled edges):
+> "Drawing 18 microservices with `add_arrow` at arbitrary coordinates."
 
-## Workflow Chaining
-- Once the plan is established, proceed to:
-  - **`architecture-diagrams`** for multi-tier infrastructure, cloud, and backend systems.
-  - **`flowcharts-and-processes`** for pipelines, business logic, and branching decisions.
-- After layout generation, always apply **`human-style-and-polish`** and run **`verify-and-editable-handoff`**.
-
----
-
-## Common Failures & Fixes
-
-| Failure Pattern | Root Cause | Immediate Fix |
-|---|---|---|
-| Spider-web intersecting lines | Connecting nodes without grouping them into spatial tiers | Re-order components into monotonic tiers (Tier 1 $\rightarrow$ Tier 2 $\rightarrow$ Tier 3); avoid jumping tiers |
-| Canvas crowding ($>25$ boxes) | Trying to cram whole company infrastructure into one view | Split into a high-level Context diagram and detailed Container diagrams |
-| Text clipping container border | Guessing box width without accounting for font measurement | Use standard widths ($140\text{px}-180\text{px}$ for services, $200\text{px}-260\text{px}$ for multi-line labels); let `auto_fix_layout` expand if needed |
-| Unaligned sibling nodes | Arbitrary $(x, y)$ coordinates across peer boxes | Use a fixed grid step (e.g. $X = 160, 560, 960$ for 3-column rows; common $Y$ for all peers in a tier) |
+**Good** (scoped blueprint with exact tools and roles):
+> - **View**: Checkout & Payment Context (TB, 6 primary nodes across 3 tiers)
+> - **Frames**: `Edge & API` (`#f8f9fa`), `Core Domain` (`#f8f9fa`), `Persistence` (`#f8f9fa`)
+> - **Nodes**: Web App, API Gateway (`#e3fafc`), Orders API & Payment Svc (`#e7f5ff`), Orders DB (`#ebfbee`), Event Bus (`#fff9db`)
+> - **Entry**: `batch_mutate` creating shapes (`w=160, h=70`) and `connect` (`elbowed=True`), followed by `auto_fix_layout(dry_run=True)` and `preview()`.

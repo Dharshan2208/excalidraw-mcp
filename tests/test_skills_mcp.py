@@ -47,8 +47,8 @@ class SkillsMCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(content_item.mime_type, "application/json")
 
         data = json.loads(content_item.content)
-        self.assertEqual(data["total_skills"], 6)
-        self.assertEqual(len(data["skills"]), 6)
+        self.assertEqual(data["total_skills"], 5)
+        self.assertEqual(len(data["skills"]), 5)
         self.assertIn("recommended_workflow", data)
 
         skill_names = {s["name"] for s in data["skills"]}
@@ -179,7 +179,7 @@ class SkillsMCPTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("inspect_scene", text)
         self.assertIn("update_element", text)
         self.assertIn("auto_fix_layout", text)
-        self.assertIn("exca-mcp://skills/excalidraw-workflow", text)
+        self.assertIn("exca-mcp://skills/verify-and-editable-handoff", text)
 
     async def test_mcp_prompt_verify_and_export_diagram(self):
         """Verify verify_and_export_diagram prompt rendering and quality gate rules."""

@@ -1,7 +1,7 @@
 """Client configuration generator for Excalidraw MCP server.
 
-Emits clean, copy-pasteable JSON configuration snippets or CLI commands
-for Claude Desktop, Claude Code, Cursor, Zed, Windsurf, OpenCode, and Antigravity.
+Emits clean, copy-pasteable JSON/TOML configuration snippets or CLI commands
+for Claude Desktop, Claude Code, Codex, Cursor, Zed, Windsurf, OpenCode, and Antigravity.
 """
 
 from __future__ import annotations
@@ -91,16 +91,29 @@ CLIENT_TEMPLATES: dict[str, Any] = {
 
 def list_supported_clients() -> list[str]:
     """Return list of supported client names."""
-    return sorted(list(CLIENT_TEMPLATES.keys()) + ["claude-code"])
+    return sorted(list(CLIENT_TEMPLATES.keys()) + ["claude-code", "codex"])
 
 
 def get_client_config(client: str, full: bool = False) -> str:
     """Return formatted configuration block or CLI command for specified client."""
     client_key = client.strip().lower()
+    if client_key == "claude":
+        client_key = "claude-code"
 
     if client_key == "claude-code":
         env_flag = " -e EXCALIDRAW_TOOLSET=full" if full else ""
         return f"claude mcp add excalidraw{env_flag} uvx exca-mcp\n"
+
+    if client_key == "codex":
+        lines = [
+            "# Configuration for codex (~/.codex/config.toml)",
+            "[mcp_servers.excalidraw]",
+            'command = "uvx"',
+            'args = ["exca-mcp"]',
+        ]
+        if full:
+            lines.extend(["", "[mcp_servers.excalidraw.env]", 'EXCALIDRAW_TOOLSET = "full"'])
+        return "\n".join(lines) + "\n"
 
     if client_key not in CLIENT_TEMPLATES:
         supported = ", ".join(list_supported_clients())
@@ -131,7 +144,7 @@ def run_config_printer_cli(argv: list[str]) -> int:
         "client",
         nargs="?",
         default="claude-desktop",
-        help=f"Target client: {', '.join(list_supported_clients())} (default: claude-desktop, or 'all')",
+        help=f"Target client: {', '.join(list_supported_clients())} (alias: claude; default: claude-desktop, or 'all')",
     )
     parser.add_argument(
         "--full",
@@ -154,7 +167,7 @@ def run_config_printer_cli(argv: list[str]) -> int:
 
     try:
         output = get_client_config(args.client, full=args.full)
-        if args.json and not args.client == "claude-code":
+        if args.json and args.client.strip().lower() not in ("claude", "claude-code", "codex"):
             # Strip comment header if --json is passed
             lines = output.splitlines()
             if lines and lines[0].startswith("//"):

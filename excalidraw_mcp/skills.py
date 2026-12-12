@@ -317,11 +317,6 @@ SKILL_RELATIONSHIPS: dict[str, dict[str, Any]] = {
         "prerequisites": ["human-style-and-polish"],
         "terminal": True,
     },
-    "excalidraw-workflow": {
-        "role": "Comprehensive MCP tool usage, element creation, and active canvas manipulation",
-        "recommended_first": False,
-        "general_reference": True,
-    },
 }
 
 
@@ -432,7 +427,7 @@ You are acting as a Principal Software Architect. Follow this strict 10-step pro
 - Identify major architectural layers: Clients, Edge/Ingress, Application Services, Persistence/Storage, and External Integrations.
 
 ## 2. Architectural Planning & Tiering
-- Cap component density: maximum 12-15 core nodes. Split into sub-diagrams if the topology is larger.
+- Cap component density: aim for `<= 7` primary nodes per view or frame, and split into focused sub-diagrams above 12–15 total nodes.
 - Establish clean vertical or horizontal tiers:
   * Tier 1 (Clients / Presentation)
   * Tier 2 (Gateway / Load Balancing)
@@ -442,15 +437,15 @@ You are acting as a Principal Software Architect. Follow this strict 10-step pro
 
 ## 3. Visual Craftsmanship & Semantic Palette
 - Apply the 60-30-10 palette rule:
-  * 60% Neutrals (canvas white `#ffffff`, frame background `#f8f9fa`, slate text `#212529`).
-  * 30% Structural Primary (core services: Soft Blue `#e7f5ff`, stroke `#1971c2`).
-  * 10% Intentional Accents (Storage: Mint `#e6fcf5`, Queues: Amber `#fff9db`, External/Warnings: Coral `#fff5f5`).
-- Typography hierarchy: 28px title, 20px frame headers, 16px service labels, 12-14px protocol subtext.
+  * 60% Neutrals (canvas white `#ffffff`, frame background `#f8f9fa`, frame stroke `#868e96`, text `#1e1e1e`).
+  * 30% Structural Primary (core services: Soft Blue `#e7f5ff`, stroke `#1971c2`; gateway `#e3fafc` / `#0c8599`).
+  * 10% Intentional Accents (Storage: Mint `#ebfbee` / `#2f9e44`, Queues: Amber `#fff9db` / `#f08c00`, External/Warnings: Coral `#fff5f5` / `#e03131`).
+- Typography hierarchy: 28px title, 20px frame labels, 16px service labels, 12-14px protocol subtext (`font_family="sans"|"hand"|"code"`).
 - Grid clearances: maintain >= 30px gap between sibling shapes, 15px clearance around connector corridors, and >= 40px internal frame padding.
 
 ## 4. Construction via Primitives
 - Use `add_frame(name, x, y, w, h)` to establish physical and logical deployment boundaries.
-- Use `create_shape(type="rectangle", x=x, y=y, width=w, height=h, label="Title\\nSubtitle", frame_id=...)` (or `batch_mutate`) to create components.
+- Use `create_shape(type="rectangle", x=x, y=y, w=w, h=h, label="Title\\nSubtitle", frame_id=...)` (or `batch_mutate` `"add_rectangle"`) to create components.
 - Use `create_connector(source_id=..., target_id=..., label="Protocol", elbowed=True)` to create bound, orthogonal connectors.
   * Solid lines (`strokeStyle="solid"`) for synchronous HTTP/gRPC.
   * Dashed lines (`strokeStyle="dashed"`) for asynchronous events, Kafka topics, or message queues.
@@ -464,8 +459,7 @@ You are acting as a Principal Software Architect. Follow this strict 10-step pro
 
 ## 7. Delivery & Human Editability
 - Verify editability: all connectors must have bound endpoints (`source_id`, `target_id`), labels bound inside shapes, and no locked elements.
-- Save native editable document snapshot: `scene_storage(action="save", name="{output_name}", overwrite=True)`.
-- Export high-resolution PNG: `export_png(name="{output_name}", scale=2.0, overwrite=True)`.
+- With `EXCALIDRAW_TOOLSET=full`: save native editable document snapshot (`scene_storage(action="save", name="{output_name}", overwrite=True)`) and export PNG (`export_png(name="{output_name}", scale=2.0, overwrite=True)`). In default `core` mode, inspect JSON via `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")`.
 
 ---
 ### Supporting Reference Skills
@@ -494,13 +488,13 @@ Follow these professional flowchart rules using exca-mcp tools:
 1. Single Start Node: Exactly one entry point styled as a soft green pill (`create_shape(type="rectangle", roundness="round", backgroundColor="#e6fcf5", strokeColor="#0ca678")`).
 2. Explicit Decision Diamonds: Use `create_shape(type="diamond", ...)` strictly for conditional branches. Phrased as questions ending with `?`. Minimum dimensions 180x110px.
 3. Labeled Outlets: Every connector exiting a diamond MUST have an explicit label (`"Yes"`, `"No"`, `"Retry"`, `"Timeout"`).
-4. Distinct Terminals: End every path with a terminal (Success in mint green `#ebfbee`, Failure/Abort in light red `#fff5f5`).
+4. Distinct Terminals: End every path with a terminal (Success in mint green `#ebfbee` / `#2f9e44`, Failure/Abort in light red `#fff5f5` / `#e03131`).
 5. Orthogonal Routing: Set `elbowed=True` on all `create_connector` calls.
 6. Perimeter Loops: Route retry or feedback loops around the exterior perimeter (>= 60px lateral clearance from trunk).
 7. Verification & Delivery:
    - Run `auto_fix_layout(dry_run=True)` to confirm 0 defects.
    - Inspect visual rendering with `preview(scale=1.0)`.
-   - Save native scene `scene_storage(action="save", name="{output_name}", overwrite=True)` and export `export_png(name="{output_name}", overwrite=True)`.
+   - With `EXCALIDRAW_TOOLSET=full`: save `scene_storage(action="save", name="{output_name}", overwrite=True)` and export `export_png(name="{output_name}", overwrite=True)`. In `core` mode, read `excalidraw://active/scene.json` via `inspect_scene(mode="resource", ...)`.
 
 Reference: exca-mcp://skills/flowcharts-and-processes
 """
@@ -528,7 +522,7 @@ Before making any drawing tool calls, create a written diagram plan covering:
    - Identify tiers (Clients, Gateway, Microservices, Storage, Third-party).
    - Choose flow direction (Top-to-Bottom for multi-tier systems, Left-to-Right for event pipelines).
 4. Entry Tool Justification:
-   - Select and justify tool: Primitives (`add_frame`, `create_shape`, `create_connector`, or `batch_mutate`) for multi-tier production architecture, `generate_diagram(format="mermaid")` for quick sequential pipelines.
+   - Select and justify tool: Primitives (`add_frame`, `create_shape`, `create_connector`, or `batch_mutate`) for multi-tier production architecture, `generate_diagram(format="mermaid")` (`EXCALIDRAW_TOOLSET=full` only; flowchart/graph DAGs) for quick sequential pipelines.
 5. Semantic Palette Plan (60-30-10):
    - 60% Neutrals (containers, borders, body text).
    - 30% Structural Primary (core services).
@@ -568,9 +562,9 @@ Perform targeted, non-destructive modifications to the diagram:
 4. Maintain visual hierarchy and grid spacing: do not cause accidental overlaps or frame boundary escapes.
 5. Validate layout: run `auto_fix_layout(dry_run=True)` to confirm zero introduced defects.
 6. Check visual appearance with `preview(scale=1.0)`.
-7. Save snapshot: `scene_storage(action="save", name=..., overwrite=True)`.
+7. Save snapshot (`EXCALIDRAW_TOOLSET=full`): `scene_storage(action="save", name=..., overwrite=True)` (or in `core` mode read `excalidraw://active/scene.json` via `inspect_scene(mode="resource", ...)`).
 
-Reference: exca-mcp://skills/excalidraw-workflow
+Reference: exca-mcp://skills/diagram-planning and exca-mcp://skills/verify-and-editable-handoff
 """
 
     @mcp.prompt(
@@ -602,8 +596,8 @@ Execute this quality gate before completing the diagram task:
    - Confirm shape labels are bound to their host elements.
    - Ensure no elements remain locked.
 5. Step 5: Dual Format Export
-   - Save native editable file: `scene_storage(action='save', name='{output_name}', overwrite=True)` or inspect scene elements via `inspect_scene(mode='elements')`.
-   - Export high-resolution PNG: `export_png(name='{output_name}', directory='{directory}', scale=2.0, overwrite=True)`.
+   - With `EXCALIDRAW_TOOLSET=full`: save native editable file `scene_storage(action='save', name='{output_name}', overwrite=True)` and export PNG `export_png(name='{output_name}', directory='{directory}', scale=2.0, overwrite=True)`.
+   - In default `core` mode: extract raw `.excalidraw` JSON via `inspect_scene(mode='resource', resource_uri='excalidraw://active/scene.json')`.
 
 Reference: exca-mcp://skills/verify-and-editable-handoff
 """

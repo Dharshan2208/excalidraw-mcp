@@ -80,7 +80,7 @@ DESIGN_TOPICS: dict[str, dict[str, Any]] = {
         "title": "Frames, Groups & Hierarchical Boundaries",
         "principles": [
             "Use Frames (`add_frame`) for visual system boundaries, networks, VPCs, and microservice clusters. Frames visually contain children.",
-            "Use Groups (`group_elements`) for tightly-coupled multi-element assemblies (e.g. icon + text card) that should transform and move together as a single unit.",
+            "Use Groups (`manage_element_state(action=\"group\")`, available with `EXCALIDRAW_TOOLSET=full`) for tightly-coupled multi-element assemblies (e.g. icon + text card) that should transform and move together as a single unit.",
             "Do not overload a single frame with more than 6-8 components; nest subgraphs or break into separate diagrams if complexity grows.",
         ],
         "criteria": {
@@ -91,7 +91,7 @@ DESIGN_TOPICS: dict[str, dict[str, Any]] = {
     "arrows": {
         "title": "Arrows, Connectors & Routing",
         "principles": [
-            "Always bind arrows to shapes using `connect` so connections track node movements dynamically.",
+            "Always bind arrows to shapes using `create_connector` so connections track node movements dynamically.",
             "Use straight connectors for direct, unobstructed paths. Use elbowed connectors (`elbowed=True`) for orthogonal multi-tier routing.",
             "Label connector arrows with active verbs describing the communication or protocol (e.g., 'GET /orders', 'publishes event', 'queries SQL').",
             "Use dashed arrows (`strokeStyle='dashed'`) for asynchronous messages, event broadcasts, or optional fallbacks.",
@@ -106,7 +106,7 @@ DESIGN_TOPICS: dict[str, dict[str, Any]] = {
     "readability": {
         "title": "Readability, Cognitive Load & Best Practices",
         "principles": [
-            "Keep the 7±2 rule: Aim for no more than 7 primary components per view to avoid cognitive overload.",
+            "Keep the 7±2 rule: aim for no more than 7 primary components per view (and split diagrams above 12–15 total nodes) to avoid cognitive overload.",
             "Use the C4 model level-of-detail: System Context -> Container Diagram -> Component Diagram.",
             "Avoid orphan elements: every element should either connect to a workflow or sit inside a contextual frame.",
             "Include a descriptive title and subtitle so viewers immediately understand the diagram's scope and context.",

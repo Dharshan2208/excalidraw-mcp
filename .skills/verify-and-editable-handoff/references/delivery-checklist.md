@@ -1,38 +1,21 @@
-# 10-Point Diagram Delivery Checklist
+# Diagram Delivery Checklist
 
-Before handing off an Excalidraw diagram to a user or commiting assets, run through this comprehensive quality gate. Every item must pass.
+Verify every item below before marking a diagram complete:
 
----
+## Geometry & Layout
+- [ ] `auto_fix_layout(dry_run=True, repair_scope="all", min_gap=30.0)` returns `no_changes_needed` (or all reported defects intentionally reviewed).
+- [ ] If defects appeared, `auto_fix_layout(dry_run=False, repair_scope="all", aggressiveness="balanced", min_gap=30.0)` (or `"connectors"`, `"frames"`, `"overlaps"`, `"text"`) resolved them without breaking intentional layout.
 
-| # | Inspection Point | Verification Method | Pass Criteria |
-| :---: | :--- | :--- | :--- |
-| **1** | **Geometry Diagnostics** | Run `auto_fix_layout(dry_run=True)` | `status == "no_changes_needed"` or `len(initial_issues) == 0`. |
-| **2** | **No Element Overlaps** | Inspect `auto_fix_layout` report | Zero unintentional box-over-box overlaps. (Intentional overlaps tagged with `customData: {"allow_overlap": true}`). |
-| **3** | **Frame Containment** | Verify frame child coordinates | Every child node sits strictly inside frame boundaries with $\ge 40\text{px}$ perimeter margin. |
-| **4** | **Connector Binding** | Check connector properties in `inspect_scene` | Both `startBinding` and `endBinding` are populated with non-null `elementId`. |
-| **5** | **No Unlabeled Branches** | Trace diamond and decision outlets | Every outbound decision line has `label="Yes"`, `label="No"`, or explicit condition. |
-| **6** | **Orthogonal Routing** | Check connector geometry | Connectors use `elbowed=True`, avoiding straight diagonal crossings through shapes. |
-| **7** | **Visual Polish & Hierarchy** | Call `preview(scale=1.0)` and view image | Title is prominent ($28\text{px}$), frames clear ($20\text{px}$), labels legible ($\ge 14\text{px}$), balanced margins. |
-| **8** | **Semantic Palette Restraint**| Visual inspection of colors | Adheres to 60-30-10 rule (2-4 semantic colors max; neutral backgrounds). |
-| **9** | **Editable State Preserved** | Inspect element metadata | No shapes left locked (`locked: true`). All labels bound to their host elements. |
-| **10**| **Dual Format Delivery** | Execute export tools | Both high-res PNG (`export_png` or `preview`) and native `.excalidraw` (`scene_storage`) are produced. |
+## Visual Inspection
+- [ ] `preview(scale=1.0, padding=40, background=True)` inspected directly for text clipping, readability, and contrast.
+- [ ] Primary nodes per frame/view respect `<= 7` clarity target (`<= 15` total before splitting).
+- [ ] Connector labels sit clearly away from corners and shape borders.
 
----
+## Human Editability
+- [ ] `inspect_scene(mode="elements", limit=200)` confirms functional `arrow` elements carry `startBinding.elementId` and `endBinding.elementId`.
+- [ ] Shape labels have `containerId` pointing to their host element rather than floating loose.
+- [ ] No elements are unexpectedly locked (`locked: false`).
 
-## Handoff Communication Template
-
-When presenting the completed diagram to the user, include this concise handoff note:
-
-```markdown
-### Diagram Delivery
-
-The diagram has been designed, verified against layout defects, and exported in dual formats:
-
-1. **Native Editable File**: Saved as `{name}.excalidraw` (can be dragged directly into [excalidraw.com](https://excalidraw.com)).
-2. **High-Resolution PNG**: Saved as `{name}.png` (ready for documentation, READMEs, and presentations).
-
-#### Editability Features
-- **Bound Connectors**: Moving any service or database box will automatically stretch and reroute attached arrows.
-- **Embedded Labels**: Shape labels are bound to their respective containers.
-- **Grouped Tiers**: Boundaries and architectural zones are organized logically.
-```
+## Saved / Exported Artifacts
+- [ ] **With `EXCALIDRAW_TOOLSET=full`**: native editable `.excalidraw` saved via `scene_storage(action="save", name="...", overwrite=True)` and/or PNG/SVG exported via `export_png` / `export_svg` as requested.
+- [ ] **In default `core` mode**: active JSON retrieved cleanly via `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")` (and PNG preview inspected via `preview()`).

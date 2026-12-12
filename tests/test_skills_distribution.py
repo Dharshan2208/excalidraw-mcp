@@ -30,7 +30,6 @@ from excalidraw_mcp.skills import (
 EXPECTED_SKILLS = [
     "architecture-diagrams",
     "diagram-planning",
-    "excalidraw-workflow",
     "flowcharts-and-processes",
     "human-style-and-polish",
     "verify-and-editable-handoff",
@@ -39,7 +38,6 @@ EXPECTED_SKILLS = [
 EXPECTED_REFERENCES = {
     "architecture-diagrams": ["architecture-patterns"],
     "diagram-planning": ["entry-tool-decision-tree"],
-    "excalidraw-workflow": [],
     "flowcharts-and-processes": ["flowchart-patterns"],
     "human-style-and-polish": ["anti-patterns", "palette-catalog"],
     "verify-and-editable-handoff": ["delivery-checklist"],
@@ -49,19 +47,29 @@ EXPECTED_REFERENCES = {
 class SkillsDistributionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        """Build wheel and sdist once before running archive/distribution tests."""
-        subprocess.run(["uv", "build"], check=True, capture_output=True)
+        """Build wheel and sdist once into a temporary directory before running archive tests."""
+        cls._dist_tmp = tempfile.TemporaryDirectory()
+        cls._dist_dir = Path(cls._dist_tmp.name)
+        subprocess.run(
+            ["uv", "build", "--out-dir", str(cls._dist_dir)],
+            check=True,
+            capture_output=True,
+        )
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._dist_tmp.cleanup()
 
     def test_list_skills(self):
-        """Verify all six skills are discoverable."""
+        """Verify all five skills are discoverable."""
         skills = list_skills()
         self.assertEqual(skills, sorted(EXPECTED_SKILLS))
-        self.assertEqual(len(skills), 6)
+        self.assertEqual(len(skills), 5)
 
     def test_load_all_skills(self):
         """Verify each skill can be loaded with valid metadata and content."""
         all_skills = get_all_skills()
-        self.assertEqual(len(all_skills), 6)
+        self.assertEqual(len(all_skills), 5)
 
         for name in EXPECTED_SKILLS:
             self.assertIn(name, all_skills)
@@ -112,9 +120,9 @@ class SkillsDistributionTests(unittest.TestCase):
         with self.assertRaises(ReferenceNotFoundError):
             read_reference_content("architecture-diagrams", "nonexistent-reference-doc")
 
-        # Skill with no references directory
+        # Nonexistent reference on valid skill
         with self.assertRaises(ReferenceNotFoundError):
-            read_reference_content("excalidraw-workflow", "any-ref")
+            read_reference_content("flowcharts-and-processes", "any-ref")
 
     def test_path_traversal_prevention(self):
         """Verify path traversal attempts are rejected."""
@@ -149,8 +157,8 @@ class SkillsDistributionTests(unittest.TestCase):
     def test_skills_index(self):
         """Verify discovery index structure and URI format."""
         idx = get_skills_index()
-        self.assertEqual(idx["total_skills"], 6)
-        self.assertEqual(len(idx["skills"]), 6)
+        self.assertEqual(idx["total_skills"], 5)
+        self.assertEqual(len(idx["skills"]), 5)
         self.assertIn("recommended_workflow", idx)
 
         skill_map = {s["name"]: s for s in idx["skills"]}
@@ -164,8 +172,7 @@ class SkillsDistributionTests(unittest.TestCase):
 
     def test_wheel_archive_contents(self):
         """Verify that uv build produces a wheel containing all skills and references."""
-        dist_dir = Path("dist")
-        wheels = list(dist_dir.glob("*.whl"))
+        wheels = list(self._dist_dir.glob("*.whl"))
         self.assertGreater(len(wheels), 0)
         wheel_path = sorted(wheels, key=lambda p: p.stat().st_mtime, reverse=True)[0]
 
@@ -182,8 +189,7 @@ class SkillsDistributionTests(unittest.TestCase):
 
     def test_sdist_archive_contents(self):
         """Verify that source distribution contains all skills and references."""
-        dist_dir = Path("dist")
-        sdists = list(dist_dir.glob("*.tar.gz"))
+        sdists = list(self._dist_dir.glob("*.tar.gz"))
         self.assertGreater(len(sdists), 0)
         sdist_path = sorted(sdists, key=lambda p: p.stat().st_mtime, reverse=True)[0]
 
@@ -202,8 +208,7 @@ class SkillsDistributionTests(unittest.TestCase):
 
     def test_installed_package_resource_loading(self):
         """Verify that in an isolated installation from the wheel, skills load via importlib.resources."""
-        dist_dir = Path("dist")
-        wheels = list(dist_dir.glob("*.whl"))
+        wheels = list(self._dist_dir.glob("*.whl"))
         self.assertGreater(len(wheels), 0)
         wheel_path = sorted(wheels, key=lambda p: p.stat().st_mtime, reverse=True)[0].resolve()
 
@@ -227,9 +232,9 @@ class SkillsDistributionTests(unittest.TestCase):
 from excalidraw_mcp.skills import list_skills, get_all_skills, get_skills_root
 root = get_skills_root()
 skills = list_skills()
-assert len(skills) == 6, f"Expected 6 skills, got {len(skills)}: {skills}"
+assert len(skills) == 5, f"Expected 5 skills, got {len(skills)}: {skills}"
 all_skills = get_all_skills()
-assert len(all_skills) == 6
+assert len(all_skills) == 5
 for name, s in all_skills.items():
     assert len(s.content) > 100
     for ref_name, ref_content in s.references.items():

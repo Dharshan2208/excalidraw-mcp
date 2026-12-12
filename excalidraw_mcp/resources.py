@@ -399,6 +399,22 @@ def get_resource(
         except SkillError as exc:
             raise SceneError(f"Skill error for '{ident}': {exc}") from exc
 
+    elif res_type == "fonts":
+        font_res = service.list_fonts(category=ident or None)
+        return {
+            "resource_type": "fonts",
+            "identifier": ident or "all",
+            **font_res,
+        }
+
+    elif res_type == "guide":
+        guide_res = service.read_diagram_guide(topic=ident or None)
+        return {
+            "resource_type": "guide",
+            "identifier": guide_res.get("topic", ident or "all"),
+            **guide_res,
+        }
+
     elif res_type == "capabilities":
         toolset = configured_toolset()
         is_full = toolset == "full"
@@ -417,5 +433,5 @@ def get_resource(
 
     else:
         raise SceneError(
-            f"Unsupported resource type '{res_type}'. Supported types: scene, library, theme, element, capabilities, skill"
+            f"Unsupported resource type '{res_type}'. Supported types: scene, library, theme, element, guide, fonts, capabilities, skill"
         )

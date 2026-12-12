@@ -1,51 +1,34 @@
-# Software Architecture Design Patterns & Layout Geometry
+# Architecture Coordinate & Pattern Reference
 
-## 1. Multi-Tier Grid Coordinate Architecture
+All coordinates assume a clean origin (`x=80, y=100`), `>= 40px` frame padding, `>= 80px` horizontal sibling gaps, and the canonical 60-30-10 palette.
 
-Standard coordinates for a balanced 5-tier architecture canvas ($1600\text{px}$ width):
+## Pattern 1: Three-Tier Request Path (Top-to-Bottom)
 
+1. **Title (`y=40`)**: `add_text(x=80, y=40, content="Order Service Architecture", font_size=28, font_family="hand")`
+2. **Tier 1 — Ingress Frame (`y=110, h=170`)**:
+   - Frame: `x=80, y=110, w=560, h=170`, fill `#f8f9fa`, stroke `#868e96`
+   - Nodes inside (`y=160, w=160, h=70`): `Web SPA` (`x=140`, `#e7f5ff`/`#1971c2`), `API Gateway` (`x=420`, `#e3fafc`/`#0c8599`)
+3. **Tier 2 — Domain Services (`y=340, h=180`)**:
+   - Frame: `x=80, y=340, w=560, h=180`, fill `#f8f9fa`, stroke `#868e96`
+   - Nodes inside (`y=395, w=160, h=70`): `Orders API` (`x=140`, `#e7f5ff`/`#1971c2`), `Payment Worker` (`x=420`, `#e7f5ff`/`#1971c2`)
+4. **Tier 3 — Data & Messaging (`y=580, h=180`)**:
+   - Frame: `x=80, y=580, w=560, h=180`, fill `#f8f9fa`, stroke `#868e96`
+   - Nodes inside (`y=635, w=160, h=70`): `Orders Postgres` (`x=140`, `#ebfbee`/`#2f9e44`), `Events Kafka` (`x=420`, `#fff9db`/`#f08c00`)
+5. **Connectors**:
+   - Synchronous (`strokeStyle="solid"`, `elbowed=True`): Gateway -> Orders API (`HTTPS REST`), Orders API -> Orders Postgres (`SQL`)
+   - Async (`strokeStyle="dashed"`, `elbowed=True`): Orders API -> Events Kafka (`OrderCreated`), Events Kafka -> Payment Worker (`consume`)
+
+## Pattern 2: Fan-Out / Broker Hub (Left-to-Right)
+
+Use explicit `source_face` / `target_face` on `create_connector` (or `batch_mutate` `"connect"`) so parallel arrows fan out cleanly along distinct sides instead of overlapping:
+```json
+batch_mutate(operations=[
+  {"action": "add_rectangle", "client_id": "pub", "x": 80, "y": 240, "w": 160, "h": 70, "label": "Ingest API", "backgroundColor": "#e7f5ff", "strokeColor": "#1971c2", "roundness": "adaptive"},
+  {"action": "add_rectangle", "client_id": "bus", "x": 340, "y": 240, "w": 170, "h": 70, "label": "Event Bus", "backgroundColor": "#fff9db", "strokeColor": "#f08c00", "roundness": "adaptive"},
+  {"action": "add_rectangle", "client_id": "w1", "x": 620, "y": 140, "w": 160, "h": 70, "label": "Search Indexer", "backgroundColor": "#e7f5ff", "strokeColor": "#1971c2", "roundness": "adaptive"},
+  {"action": "add_rectangle", "client_id": "w2", "x": 620, "y": 340, "w": 160, "h": 70, "label": "Audit Sink", "backgroundColor": "#ebfbee", "strokeColor": "#2f9e44", "roundness": "adaptive"},
+  {"action": "connect", "source_id": "client:pub", "target_id": "client:bus", "label": "publish", "strokeStyle": "dashed", "elbowed": True, "source_face": "right", "target_face": "left"},
+  {"action": "connect", "source_id": "client:bus", "target_id": "client:w1", "label": "events", "strokeStyle": "dashed", "elbowed": True, "source_face": "right", "target_face": "left"},
+  {"action": "connect", "source_id": "client:bus", "target_id": "client:w2", "label": "archive", "strokeStyle": "dashed", "elbowed": True, "source_face": "right", "target_face": "left"}
+])
 ```
-Y = 40    [Diagram Title & Subtitle]                          [Compact Legend] (X: 1100)
-Y = 150   ┌── Frame: Tier 1 — Clients & Presentation (H: 140) ─────────────────────────┐
-          │  Box 1 (X: 160)            Box 2 (X: 640)            Box 3 (X: 1140)       │
-          └────────────────────────────────────────────────────────────────────────────┘
-Y = 330   ┌── Frame: Tier 2 — Gateways & Ingress (H: 150) ─────────────────────────────┐
-          │  Box 1 (X: 240)                      Box 2 (X: 900)                        │
-          └────────────────────────────────────────────────────────────────────────────┘
-Y = 520   ┌── Frame: Tier 3 — Application Services (H: 160) ───────────────────────────┐
-          │  Service A (X: 160)   Service B (X: 600)   Service C (X: 1040)             │
-          └────────────────────────────────────────────────────────────────────────────┘
-Y = 720   ┌── Frame: Tier 4 — Data Persistence & Storage (H: 160) ─────────────────────┐
-          │  Cache (X: 200)       Primary DB (X: 660)  Event Stream (X: 1120)          │
-          └────────────────────────────────────────────────────────────────────────────┘
-Y = 920   ┌── Frame: Tier 5 — External Integrations & Cloud (H: 150) ──────────────────┐
-          │  3rd Party API (X: 300)                    Cloud Provider (X: 900)         │
-          └────────────────────────────────────────────────────────────────────────────┘
-```
-
----
-
-## 2. Side Columns & Cross-Cutting Banners
-
-When representing cross-cutting infrastructure (e.g. Identity/IAM, Observability, Telemetry):
-- **Avoid running wires across the entire diagram**.
-- Use a **Dedicated Vertical Side Column**:
-  - Main diagram area: $X: 100 \rightarrow 1280$
-  - Side column frame: $X: 1340 \rightarrow 1650, Y: 150 \rightarrow 1050$
-  - Place OpenTelemetry, Prometheus, IAM, Vault in the side column.
-  - Connect core services to the side column with dashed, subtle connectors (`strokeStyle="dashed"`, `strokeColor="#868e96"`).
-
----
-
-## 3. Shape Mapping Conventions
-
-| Component Type | Excalidraw Tool | Recommended Dimensions | Recommended Colors |
-|---|---|---|---|
-| Client / Frontend | `create_shape (rectangle)` | $160-200\text{px} \times 70-80\text{px}$ | Stroke `#1971c2`, Fill `#e7f5ff` |
-| Gateway / Reverse Proxy | `create_shape (rectangle)` | $180-220\text{px} \times 70-80\text{px}$ | Stroke `#0c8599`, Fill `#e3fafc` |
-| Microservice / Backend | `create_shape (rectangle)` | $160-200\text{px} \times 75-85\text{px}$ | Stroke `#5f3dc4`, Fill `#f3f0ff` |
-| Database / Persistence | `create_shape (rectangle/ellipse)` | $140-180\text{px} \times 70-80\text{px}$ | Stroke `#2f9e44`, Fill `#ebfbee` |
-| Queue / Message Stream | `create_shape (rectangle)` | $160-200\text{px} \times 70-80\text{px}$ | Stroke `#d9480f`, Fill `#fff4e6` |
-| Security / Firewall | `create_shape (rectangle)` | $160-200\text{px} \times 70-80\text{px}$ | Stroke `#c92a2a`, Fill `#ffe3e3` |
-| External 3rd Party | `create_shape (rectangle)` | $160-200\text{px} \times 70-80\text{px}$ | Stroke `#495057`, Fill `#f1f3f5` |
-| System / VPC Boundary | `add_frame` | $1400-1600\text{px} \times 140-180\text{px}$ | Border `#1e1e1e`, Fill `transparent` |

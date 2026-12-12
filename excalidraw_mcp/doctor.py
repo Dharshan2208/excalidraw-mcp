@@ -112,7 +112,7 @@ def check_skills_package() -> dict[str, Any]:
     from excalidraw_mcp.skills import list_skills
 
     skills = list_skills()
-    ok = len(skills) >= 6
+    ok = len(skills) >= 5
     detail = f"{len(skills)} agent skills discovered ({', '.join(sorted(skills))})"
     return {
         "name": "Agent Skills",

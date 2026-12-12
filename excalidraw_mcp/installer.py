@@ -186,43 +186,92 @@ def get_claude_skill_dir() -> Path:
     return Path.home() / ".claude" / "skills"
 
 
-def _build_claude_skill_content() -> str:
-    """Construct unified Claude Code SKILL.md reusing excalidraw-workflow instructions with Claude frontmatter and reference links."""
-    from excalidraw_mcp.skills import get_skill_metadata, list_skills, read_skill_content
+def get_codex_skill_dir() -> Path:
+    """Return default Codex skills directory (~/.codex/skills/ or $CODEX_HOME/skills/)."""
+    codex_home = os.environ.get("CODEX_HOME")
+    if codex_home and codex_home.strip():
+        return Path(codex_home.strip()).expanduser() / "skills"
+    return Path.home() / ".codex" / "skills"
 
-    raw_workflow = read_skill_content("excalidraw-workflow")
-    # Strip existing frontmatter if present
-    body = raw_workflow
-    if raw_workflow.startswith("---"):
-        parts = raw_workflow.split("---", 2)
-        if len(parts) >= 3:
-            body = parts[2].lstrip()
+
+def get_opencode_skill_dir() -> Path:
+    """Return default OpenCode skills directory (~/.config/opencode/skills/)."""
+    return Path.home() / ".config" / "opencode" / "skills"
+
+
+def get_agents_skill_dir() -> Path:
+    """Return default shared agent skills directory (~/.agents/skills/)."""
+    return Path.home() / ".agents" / "skills"
+
+
+def get_agy_skill_dir() -> Path:
+    """Return default Antigravity skills directory (~/.gemini/antigravity/skills/)."""
+    return Path.home() / ".gemini" / "antigravity" / "skills"
+
+
+def _build_claude_skill_content() -> str:
+    """Construct unified Claude Code SKILL.md distilling all packaged workflows, exact tool schemas, and bundled reference links."""
+    from excalidraw_mcp.skills import get_skill_metadata, list_skills
 
     frontmatter = (
         "---\n"
         "name: excalidraw\n"
-        "description: Create, edit, validate, and export professional Excalidraw diagrams using the exca-mcp MCP server. "
-        "Use whenever an agent needs to create or modify architecture diagrams, flowcharts, or visual documentation.\n"
+        "description: Design, edit, style, verify, and export human-friendly Excalidraw diagrams using exca-mcp MCP tools. "
+        "Make sure to use this skill whenever creating architecture diagrams, flowcharts, C4 topologies, modifying existing `.excalidraw` scenes, polishing visual clarity, or validating layout/export artifacts.\n"
         "---\n\n"
     )
 
-    # Append navigation index to bundled references and specialized skill guidelines
+    core_body = """# Excalidraw Diagram Workflow
+
+Plan clearly, construct with bound primitives, verify geometry visually, and leave every diagram easy for a human to edit.
+
+## 1. Plan Scope & Density First
+- Aim for `<= 7` primary nodes per view or frame; split topologies above `12–15` total nodes into overview + subsystem frames/files.
+- Choose one axis: **Top-to-Bottom (TB)** for tiered architectures & decisions, **Left-to-Right (LR)** for pipelines & streams.
+- Keep `>= 80px` horizontal sibling gaps (`>= 30px` minimum) and `>= 40px` internal frame padding.
+
+## 2. Exact MCP Tools & Parameters
+
+| Step | Tool | Critical Parameters & Rules |
+| :--- | :--- | :--- |
+| Containers | `add_frame(name, x, y, w, h, ...)` | Group subsystems; leave `>= 40px` margin around all child nodes |
+| Shapes | `create_shape(type, x, y, w, h, label, ...)` | Uses `w`/`h` (never `width`/`height`) and `font_family` (`"hand"`, `"sans"`, `"code"`; never `fontFamily`). Set `roughness=1`, `roundness="adaptive"` (`"round"` for start/end pills) |
+| Connectors | `create_connector(source_id, target_id, label, ...)` | Always bind IDs instead of raw `add_arrow`. Set `elbowed=True` (or `source_face`/`target_face`); `strokeStyle="dashed"` for async events |
+| Atomic build | `batch_mutate(operations=[...])` | Actions: `add_rectangle`, `add_circle`, `add_diamond`, `add_frame`, `add_text`, `add_code_block`, `connect`, `move`, `resize`, `update_element`, `delete`, `group`, `duplicate` using `client_id` + `"client:<id>"` refs |
+| Edit scene | `inspect_scene(mode=...)` -> `update_element` | Inspect with `mode="summary"|"find"|"elements"`; update with `update_element(element_id, x, y, width, height, label, routing_mode, ...)` |
+| Check/Fix | `auto_fix_layout(...)` & `preview(...)` | Valid `repair_scope`: `"all"|"overlaps"|"frames"|"connectors"|"text"`. Valid `aggressiveness`: `"gentle"|"balanced"|"thorough"` |
+| Save/Export | `scene_storage`, `export_png`, `export_svg`, `generate_diagram` | **Require `EXCALIDRAW_TOOLSET=full`**. In `core` mode, inspect PNG via `preview()` and read JSON via `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")` |
+
+## 3. Canonical 60-30-10 Palette
+- **60% Neutrals**: Canvas `#ffffff`, frame `#f8f9fa` (`strokeColor="#868e96"`), text `#1e1e1e`, borders `#495057`.
+- **30% Core Structure**: Primary service `#e7f5ff` / `#1971c2`, gateway/edge `#e3fafc` / `#0c8599`.
+- **10% Accents**: Start pill `#e6fcf5` / `#0ca678`, DB/Success `#ebfbee` / `#2f9e44`, Queue/Diamond `#fff9db` / `#f08c00`, External/Alert `#fff5f5` / `#e03131`.
+
+## 4. Construction vs Edit-Existing Loops
+- **New diagram**: Plan -> `batch_mutate` (frames -> shapes -> bound connectors -> optional code blocks) -> `auto_fix_layout(dry_run=True)` -> repair if needed -> `preview(scale=1.0)` -> audit bound arrows/labels -> save/export.
+- **Edit existing diagram**: `inspect_scene(mode="summary")` / `"find"` -> resize frames or shift siblings first -> minimal `update_element` / `create_connector` / `delete` -> `auto_fix_layout(dry_run=True)` -> `preview()`.
+
+## 5. Verification & Human Editability Gate
+1. Confirm `auto_fix_layout(dry_run=True, repair_scope="all", min_gap=30.0)` reports zero overlaps or clipped text.
+2. Inspect rendered PNG with `preview(scale=1.0, padding=40, background=True)`.
+3. Verify via `inspect_scene(mode="elements")` that arrows bind endpoints, shape labels hold `containerId`, and elements remain unlocked (`locked: false`).
+"""
+
     ref_section = [
         "\n---\n",
         "## Bundled Reference Guidelines & Specialized Skills\n\n",
-        "The following specialized reference documents are bundled in `./references/`:\n\n",
+        "Read these `./references/` guides on demand for deep pattern templates and catalogs:\n\n",
     ]
     for s_name in sorted(list_skills()):
         meta = get_skill_metadata(s_name)
-        ref_section.append(f"### Skill: `{meta.name}`\n")
+        ref_section.append(f"### `{meta.name}`\n")
         ref_section.append(f"{meta.description}\n\n")
         if meta.reference_names:
-            ref_section.append("Reference guides:\n")
             for ref_name in meta.reference_names:
                 ref_section.append(f"- [{ref_name}](references/{ref_name}.md)\n")
             ref_section.append("\n")
 
-    return frontmatter + body + "".join(ref_section)
+    return frontmatter + core_body + "".join(ref_section)
 
 
 def plan_claude_installation(
@@ -454,6 +503,26 @@ def run_install_skills_cli(argv: Sequence[str] | None = None) -> int:
         help="Install agent skills into .windsurf/skills/",
     )
     parser.add_argument(
+        "--codex",
+        action="store_true",
+        help="Install agent skills into ~/.codex/skills/ (or $CODEX_HOME/skills/)",
+    )
+    parser.add_argument(
+        "--opencode",
+        action="store_true",
+        help="Install agent skills into ~/.config/opencode/skills/",
+    )
+    parser.add_argument(
+        "--agents",
+        action="store_true",
+        help="Install agent skills into ~/.agents/skills/",
+    )
+    parser.add_argument(
+        "--agy",
+        action="store_true",
+        help="Install agent skills into ~/.gemini/antigravity/skills/",
+    )
+    parser.add_argument(
         "--force",
         "-f",
         action="store_true",
@@ -482,13 +551,25 @@ def run_install_skills_cli(argv: Sequence[str] | None = None) -> int:
         target = str(Path(".cursor/skills").resolve())
     elif args.windsurf:
         target = str(Path(".windsurf/skills").resolve())
+    elif args.codex:
+        target = str(get_codex_skill_dir())
+    elif args.opencode:
+        target = str(get_opencode_skill_dir())
+    elif args.agents:
+        target = str(get_agents_skill_dir())
+    elif args.agy:
+        target = str(get_agy_skill_dir())
     else:
         target = args.target or args.target_dir_alias
 
     if not args.claude and not target:
-        print("Error: --target directory is required for installation (or specify --claude).\n", file=sys.stderr)
+        print("Error: --target directory is required for installation (or specify a client flag).\n", file=sys.stderr)
         print("Quick options:", file=sys.stderr)
         print("  • Claude Code CLI:   exca-mcp install-skills --claude", file=sys.stderr)
+        print("  • Codex:             exca-mcp install-skills --codex", file=sys.stderr)
+        print("  • OpenCode:          exca-mcp install-skills --opencode", file=sys.stderr)
+        print("  • Antigravity:       exca-mcp install-skills --agy", file=sys.stderr)
+        print("  • Shared Agents:     exca-mcp install-skills --agents", file=sys.stderr)
         print("  • Cursor:            exca-mcp install-skills --cursor", file=sys.stderr)
         print("  • Windsurf:          exca-mcp install-skills --windsurf", file=sys.stderr)
         print("  • Custom Directory:  exca-mcp install-skills --target <path>", file=sys.stderr)

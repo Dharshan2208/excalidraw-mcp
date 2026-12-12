@@ -390,6 +390,7 @@ def create_server(
                 element_id=element_id,
                 connected_to=connected_to,
                 include_bound_labels=include_bound_labels,
+                offset=offset,
                 limit=limit,
             )
         elif mode == "viewport":
@@ -578,18 +579,39 @@ def create_server(
         """Read diagram guidelines for layout, spacing, colors, typography, and arrows."""
         res = invoke(service.read_diagram_guide, topic=topic)
         guide = res.get("guide", {})
+
+        def _render_topic(topic_dict: dict[str, Any], heading_level: int = 1) -> list[str]:
+            prefix = "#" * heading_level
+            sub_prefix = "#" * (heading_level + 1)
+            out = [f"{prefix} {topic_dict.get('title', topic.title())}\n"]
+            for sec_key, sec_val in topic_dict.items():
+                if sec_key == "title":
+                    continue
+                sec_title = sec_key.replace("_", " ").title()
+                out.append(f"{sub_prefix} {sec_title} (`{sec_key}`)\n")
+                if isinstance(sec_val, list):
+                    for item in sec_val:
+                        out.append(f"- {item}")
+                    out.append("")
+                elif isinstance(sec_val, dict):
+                    for k, v in sec_val.items():
+                        if isinstance(v, dict):
+                            details = ", ".join(f"{sk}={sv}" for sk, sv in v.items())
+                            out.append(f"- **{k}**: {details}")
+                        else:
+                            out.append(f"- **{k}**: {v}")
+                    out.append("")
+                else:
+                    out.append(f"{sec_val}\n")
+            return out
+
         if isinstance(guide, dict):
-            lines = [f"# {guide.get('title', topic.title())}\n"]
-            if "principles" in guide and isinstance(guide["principles"], list):
-                lines.append("## Principles\n")
-                for p in guide["principles"]:
-                    lines.append(f"- {p}")
-                lines.append("")
-            if "recommendations" in guide and isinstance(guide["recommendations"], dict):
-                lines.append("## Recommendations\n")
-                for k, v in guide["recommendations"].items():
-                    lines.append(f"- **{k}**: {v}")
-                lines.append("")
+            if "title" in guide:
+                return "\n".join(_render_topic(guide, heading_level=1)).strip()
+            lines = ["# Diagram Design Guide\n"]
+            for t_name, t_val in guide.items():
+                if isinstance(t_val, dict):
+                    lines.extend(_render_topic(t_val, heading_level=2))
             return "\n".join(lines).strip()
         return str(guide)
 
@@ -935,8 +957,9 @@ def create_server(
             # Measured schema savings: core (27 tools / ~7,940 tokens) vs full (43 tools / ~14,376 tokens) -> ~45.2% token savings
             "tool_count": 21 if is_full else 12,
             "capabilities": {
-                "generators": ["mermaid", "architecture_dsl"]
-                + (["sugiyama_graph"] if is_full else []),
+                "generators": (
+                    ["mermaid", "architecture_dsl", "sugiyama_graph"] if is_full else []
+                ),
                 "export": ["png", "svg", "excalidraw_json", "obsidian_markdown"],
                 "repair": "5-phase topological auto_fix_layout with rollback",
                 "full_only_features": [

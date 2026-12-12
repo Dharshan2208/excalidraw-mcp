@@ -1,116 +1,51 @@
 ---
 name: human-style-and-polish
-description: Apply the professional hand-drawn Excalidraw aesthetic using restrained semantic palettes, intentional typography, consistent grid spacing, and verified geometric clearances. Use when styling, refining, polishing, or reviewing visual hierarchy, colors, typography, or grid spacing of Excalidraw diagrams.
+description: Refine an Excalidraw diagram's visual polish, typography hierarchy, color harmony (60-30-10), whitespace, roughness, and hand-drawn readability. Use whenever a draft looks cluttered, flat, overly clinical, hard to scan, or when applying or reviewing visual design, font families, and palette choices.
 ---
 
-# Human Style & Polish
+# Human Style & Visual Polish
 
-This skill turns raw boxes and arrows into a clean, human-crafted Excalidraw diagram that looks like it was drawn by a seasoned software architect rather than an automated script.
+Great hand-drawn diagrams guide the eye within three seconds through disciplined contrast, clear type hierarchy, and intentional breathing room.
 
----
+## 1. Typography Hierarchy & Font Selection
 
-## 1. The Hand-Drawn Excalidraw Aesthetic
+Apply clear scale steps so titles, containers, components, and metadata read effortlessly at zoom-to-fit:
+- **Canvas Title**: `font_size=28–32`, `#1e1e1e`, `font_family="hand"` (or `"excalifont"`).
+- **Canvas Subtitle**: `font_size=14–16`, `#495057`.
+- **Shape Primary Labels**: `font_size=16`, concise 1–3 words on line 1 (`\n` optional short role/protocol subtitle at most). Set `font_family="sans"` or `"hand"` (always snake_case `font_family`).
+- **Connector Labels & Code/Schema Notes**: `font_size=13–14` (`font_family="code"` for routes, tables, snippets, HTTP verbs).
 
-Excalidraw’s visual charm and readability come from subtle organic line variance, not rigid geometry or messy sketches.
+Always inspect `font_family` options via resource `excalidraw://fonts` or `inspect_scene(mode="resource", resource_uri="excalidraw://fonts")`.
 
-### Verified Style Parameters in Code
-The shape tool `create_shape` (accepting `type="rectangle"`, `"diamond"`, `"ellipse"`) and `batch_mutate` accept these verified style parameters:
+## 2. Hand-Drawn Warmth vs Crisp Structure
 
-- **`roughness` (Integer: `0`, `1`, `2`)**:
-  - `0`: Crisp, straight-line architectural blueprint style. Best for formal system documentation.
-  - `1` (Recommended Default): Organic hand-drawn feel. Balances human character with clean technical precision.
-  - `2`: Sketchy, ideation, informal brainstorming feel. Use sparingly for draft proposals.
-- **`fillStyle` (`"solid"`, `"hachure"`, `"cross-hatch"`, `"zigzag"`)**:
-  - `"solid"` (Default): High readability, crisp background contrast.
-  - `"hachure"`: Angled sketch hatch lines. Excellent for external boundaries or untrusted zones.
-  - `"cross-hatch"`: Dense woven hatch. Use for emphasized warning blocks or legacy legacy systems.
-- **`strokeStyle` (`"solid"`, `"dashed"`, `"dotted"`)**:
-  - `"solid"`: Active, direct synchronous links or solid service boundaries.
-  - `"dashed"`: Asynchronous events, message queues, and optional/fallback paths.
-  - `"dotted"`: Network security boundaries, audit logging, and telemetry streams.
-- **`roundness` (`"adaptive"`, `"round"`, `"sharp"`)**:
-  - `"adaptive"` (Default): Soft, professional rounded corners proportional to size.
-  - `"round"`: Full pill shapes for client apps, terminals, and start/end tokens.
-  - `"sharp"`: Square corners for databases, hard storage volumes, and external APIs.
-- **`fontFamily` (`"excalifont"`, `"sans-serif"`, `"monospace"`, `"comic-shanns"`)**:
-  - `"excalifont"` (Font 1): Standard Excalidraw handwritten font for natural, friendly diagrams.
-  - `"sans-serif"` (Font 2): Clean, neutral typography for formal corporate presentations.
-  - `"monospace"` (Font 3): Essential for endpoints (`/v1/orders`), SQL, topics, and environment variables.
+- Set `roughness=1` (standard Excalidraw hand-drawn feel) and `strokeWidth=2` on primary boxes so diagrams feel human-sketched and inviting. Reserve `roughness=0` solely for architectural outer frames or dense code blocks if clean rectangles read better.
+- Keep `roundness="adaptive"` for standard rectangular cards (`roundness="round"` exclusively for start/end pills and tags).
+- Use `fillStyle="solid"` for primary active components, `fillStyle="hachure"` sparingly to show cached/transient/optional elements, and `strokeStyle="dashed"` exclusively on async/optional connectors.
 
----
+## 3. Disciplined 60-30-10 Color & Contrast
 
-## 2. Restrained Semantic Palettes (The 60-30-10 Rule)
+- **60% Neutrals**: Canvas `#ffffff`, container frames `#f8f9fa` (`strokeColor="#868e96"`), borders/text `#1e1e1e`–`#495057`.
+- **30% Structural Primary**: Soft pastel fills (`#e7f5ff`/`#1971c2`, `#e3fafc`/`#0c8599`) so dark `#1e1e1e` labels retain high contrast.
+- **10% Semantic Accents**: Mint `#ebfbee`/`#2f9e44` (data), Warm Amber `#fff9db`/`#f08c00` (queues/decisions), Coral `#fff5f5`/`#e03131` (external/alerts).
+- Never assign every microservice a random neon hue: color encodes architectural role, not arbitrary decoration.
+- For dark themes, query `excalidraw://theme/dark` (`#121212` canvas, light `#f8f9fa` strokes) rather than guessing hex inversion.
 
-Avoid "rainbow clown diagrams" where every box has an arbitrary color. Professional diagrams use at most 2–4 functional colors paired with clean neutrals:
+## 4. Breathing Room & Decluttering
 
-- **60% Dominant Neutrals**:
-  - Backgrounds: Canvas white `#ffffff` or soft cool gray `#f8f9fa`.
-  - Node borders: Medium slate `#495057` or gray `#ced4da`.
-  - Text: Dark charcoal `#212529` (never harsh 100% black `#000000`).
-- **30% Structural Primary**:
-  - One core color establishing the system boundary and primary services (e.g., Soft Blue `#e7f5ff` fill with `#1971c2` stroke).
-- **10% Intentional Functional Accents**:
-  - **Data Storage**: Soft Mint `#e6fcf5` fill, `#0ca678` stroke.
-  - **Queues / Event Streams**: Soft Amber `#fff9db` fill, `#f59f00` stroke.
-  - **External / Warning / Untrusted**: Soft Coral `#fff5f5` fill, `#e03131` stroke.
+- Leave `>= 30px` whitespace between sibling nodes and `>= 40px` margin inside every frame so connector labels never collide with box corners.
+- Target **35–45% whitespace** across the viewport; crowded canvases fail faster than under-annotated ones.
 
-*Reference the complete palette definitions in [palette-catalog.md](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/human-style-and-polish/references/palette-catalog.md).*
+## Good vs Bad Polish Example
 
----
+**Bad** (garish neon fill, unreadable light stroke, robotic `roughness=0` everywhere):
+```json
+update_element(element_id=svc, backgroundColor="#00ffff", strokeColor="#ffff00", roughness=0)
+```
 
-## 3. Verified Spacing & Clearances
+**Good** (high-contrast soft semantic fill, hand-drawn warmth, explicit subtitle formatting via `update_element`):
+```json
+update_element(element_id=svc, backgroundColor="#e7f5ff", strokeColor="#1971c2", roughness=1, roundness="adaptive", font_family="sans", font_size=16, label="Billing API\nREST / JSON")
+```
 
-The Excalidraw MCP layout and routing engine operates on strict geometric rules. Respecting these numbers ensures automated verification passes cleanly:
-
-| Parameter | Verified Source Value | Application Rule |
-| :--- | :--- | :--- |
-| **Obstacle Clearance** | `15.0px` (`routing.py`) | Connectors will avoid boxes by at least 15px. Keep all shapes at least 30px apart so connector corridors remain open. |
-| **Parallel Lane Spacing** | `24.0px` (`routing.py`) | Multi-edge paths running side-by-side maintain a 24px gap. |
-| **Default Node Gap** | `30.0px` (`auto_fix.py`) | Enforce at least 30px horizontal and vertical separation between sibling nodes. |
-| **Spacing Violation Trigger** | `19.5px` (`0.65 * 30px`) | Any gap narrower than 19.5px triggers an automatic layout defect. |
-| **Frame Internal Padding** | $\ge 40.0\text{px}$ | Child elements must sit at least 40px away from the boundary frame edge, and 50px below the frame header. |
-
----
-
-## 4. Typography Hierarchy
-
-Establish clear visual rank using standard sizing:
-
-1. **Diagram Title**:
-   - Size: `28px` bold
-   - Placement: Top-left `(x=40, y=40)` or centered over canvas
-   - Color: `#212529`
-2. **Frame / Section Header**:
-   - Size: `20px` bold or semi-bold
-   - Placement: Inside boundary top-left `(x_frame + 20, y_frame + 20)`
-   - Color: `#495057`
-3. **Primary Node Label**:
-   - Size: `16px` regular / medium
-   - Position: Centered inside shape
-   - Color: `#212529`
-4. **Secondary Annotations / Protocols**:
-   - Size: `12px` or `14px` monospace
-   - Placement: Connector labels or subtext under primary node title
-   - Color: `#868e96`
-
----
-
-## 5. Machine-Generated Anti-Patterns Checklist
-
-Before exporting or handing off a diagram, verify that none of these common defects are present:
-
-- [ ] **No arbitrary rainbow coloring**: Every color serves a documented semantic purpose.
-- [ ] **No uniform square sizing**: Component sizes reflect their purpose (e.g., small pills for clients, wide rectangles for services, diamonds for decisions).
-- [ ] **No boundary breaches**: No child elements touch or overflow their parent frame border.
-- [ ] **No intersecting connectors**: Connectors route orthogonally with `elbowed=True` and maintain `15px` clearance from node bodies.
-- [ ] **No illegible micro-text**: All labels are $\ge 14\text{px}$ ($\ge 12\text{px}$ for secondary badges).
-- [ ] **No floating unlabeled arrows**: All key paths have short protocol/action labels (`HTTP`, `gRPC`, `Kafka`, `SQL`).
-
-*Review the detailed breakdown in [anti-patterns.md](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/human-style-and-polish/references/anti-patterns.md).*
-
----
-
-## 6. Chaining
-
-- **Upstream Skills**: Built upon layouts from [architecture-diagrams](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/architecture-diagrams/SKILL.md) or [flowcharts-and-processes](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/flowcharts-and-processes/SKILL.md).
-- **Downstream Skill**: Proceed immediately to [verify-and-editable-handoff](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/verify-and-editable-handoff/SKILL.md) to run geometry diagnostics, verify visual quality via PNG preview, and save the editable `.excalidraw` file.
+Consult [references/palette-catalog.md](references/palette-catalog.md) and [references/anti-patterns.md](references/anti-patterns.md) before finalizing palette or diagnosing visual clutter.

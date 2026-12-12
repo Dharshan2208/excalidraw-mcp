@@ -1,165 +1,54 @@
 ---
 name: verify-and-editable-handoff
-description: Run layout diagnostics, fix overlaps and spacing defects with auto_fix_layout, visually inspect PNG preview, enforce human editability, and export dual .excalidraw and PNG formats. Use when completing, validating, repairing, previewing, or exporting Excalidraw diagrams before handoff.
+description: Run the final geometry, visual inspection, human-editability audit, and export/save gate before completing any diagram task. Use right before finishing a diagram, when asked to export PNG/SVG/Obsidian/.excalidraw, or when checking/fixing overlaps, clipped text, unbound arrows, or broken layout.
 ---
 
-# Verify and Editable Handoff
+# Verification & Editable Handoff
 
-This skill serves as the final quality gate and delivery mechanism for Excalidraw diagrams. It guarantees that generated diagrams are free of geometry bugs, visually balanced, and completely editable when opened by a human in [excalidraw.com](https://excalidraw.com).
+Never hand back a diagram based on coordinate math alone — render, inspect geometry, confirm human editability, and deliver clean exports.
 
----
+## Step 1: Geometry & Containment Check (`auto_fix_layout`)
 
-## 1. Geometry Diagnostics & Automated Repair
-
-Never hand off a diagram without verifying geometry. The MCP server provides built-in spatial diagnostics and rollback-safe repairs via `auto_fix_layout`.
-
-### Step 1: Run Non-Mutating Diagnostics (`dry_run=True`)
-Before modifying anything, inspect existing defects:
-
-```python
-result = call_mcp_tool(
-    "excalidraw",
-    "auto_fix_layout",
-    {
-        "dry_run": True,
-        "repair_scope": "all",
-        "min_gap": 30.0,
-    },
-)
-# Inspect result["initial_issues"] and result["status"]:
-# - status: "no_changes_needed" (or len(initial_issues) == 0) indicates clean geometry
-# - initial_issues contains any detected defects:
-#   * overlaps (box-over-box collisions)
-#   * text_clipping (labels exceeding shape bounds)
-#   * frame_escapes (children outside frame bounds)
-#   * routing_collisions (connectors crossing shapes)
-#   * spacing_violations (elements separated by < 19.5px)
-```
-
-### Step 2: Intentional Overlaps Handling
-If certain elements intentionally overlap (e.g., a status badge overlapping a card corner or layered icon tiles), tag them with custom metadata so the diagnostic engine ignores them:
+Run a dry-run audit first to spot overlaps, spacing gaps `< min_gap`, overflowing labels, or elements escaping frame bounds:
 ```json
-{
-  "customData": {
-    "allow_overlap": true
-  }
-}
+auto_fix_layout(dry_run=True, repair_scope="all", min_gap=30.0)
 ```
+Valid arguments:
+- `repair_scope`: `"all"` | `"overlaps"` | `"frames"` | `"connectors"` | `"text"`
+- `aggressiveness`: `"gentle"` | `"balanced"` | `"thorough"`
 
-### Step 3: Apply Automated Repair
-If actionable defects exist, run `auto_fix_layout` with repair mode:
-
-```python
-repair_result = call_mcp_tool(
-    "excalidraw",
-    "auto_fix_layout",
-    {
-        "dry_run": False,
-        "repair_scope": "all",  # or "overlaps", "containment", "routing", "spacing"
-        "aggressiveness": "balanced",  # "conservative", "balanced", or "aggressive"
-        "min_gap": 30.0,
-    },
-)
+If defects are reported (`status != "no_changes_needed"`), run repair:
+```json
+auto_fix_layout(dry_run=False, repair_scope="all", aggressiveness="balanced", min_gap=30.0)
 ```
-*Note: `auto_fix_layout` provides rollback safety. If an aggressive repair produces an undesirable layout, invoke `undo` immediately to restore the previous canvas state.*
+If auto-repair distorts deliberate spacing, call `undo()` immediately and resolve the specific node with targeted `update_element(..., x=..., y=...)` or `move(...)` + `batch_mutate`.
 
----
+## Step 2: Visual Preview Inspection (`preview`)
 
-## 2. Visual Inspection via Preview
-
-Do not assume a mathematically valid layout looks visually appealing. Always inspect the visual rendering:
-
-1. Call the `preview` tool:
-   ```python
-   image_result = call_mcp_tool(
-       "excalidraw",
-       "preview",
-       {
-           "scale": 1.0,
-           "padding": 40,
-           "background": True,
-       },
-   )
-   ```
-2. Inspect the rendered image for:
-   - Visual balance and whitespace distribution.
-   - Flow clarity (no confusing zigzag arrow routes).
-   - Label legibility (font sizes large enough at standard zoom).
-   - Frame alignment and padding.
-
----
-
-## 3. Human Editability Standards
-
-A diagram is only successful if a human engineer can open it in Excalidraw and make adjustments without breaking the structure. Ensure these 4 rules are satisfied:
-
-1. **Bound Connectors**:
-   - All arrows must be created using the `create_connector(source_id, target_id)` tool, which automatically establishes bound start and end anchor bindings.
-   - When a user clicks and drags a service or database node in Excalidraw, the attached connectors must follow automatically.
-2. **Bound Labels**:
-   - Always supply text labels directly through shape properties (`label` in `create_shape`) rather than loose floating text boxes positioned on top.
-   - Bound labels center automatically when shapes resize.
-3. **No Permanently Locked Elements**:
-   - Ensure elements are not left locked (`locked: true`), allowing the user immediate manipulation.
-4. **Logical Grouping / Frames**:
-   - Group related subcomponents or place them inside frames (`add_frame`) so they can be selected and moved as a unit.
-
----
-
-## 4. Exporting Dual Formats
-
-Deliver diagrams in both high-resolution bitmap and native editable vector format.
-
-### 1. High-Resolution PNG Export
-Save a crisp bitmap for documentation, pull requests, or README files:
-```python
-call_mcp_tool(
-    "excalidraw",
-    "export_png",
-    {
-        "name": "system-architecture",
-        "directory": "docs",  # or target directory
-        "scale": 2.0,  # 2.0 provides retina-sharp rasterization
-        "padding": 40,
-        "background": True,
-        "overwrite": True,
-    },
-)
+Always inspect the actual rendered image to catch label truncation, contrast problems, or awkward connector corners that JSON checks miss:
+```json
+preview(scale=1.0, padding=40, background=True, format="png")
 ```
+Verify visually:
+- Canvas title is cleanly separated above top elements.
+- Every box label has comfortable internal margins (`>= 10px`) with zero border touch.
+- Connector arrowheads land squarely on box boundaries (`15px+` away from unrelated boxes).
+- Arrows do not overwrite text labels.
 
-### 2. Native Editable Excalidraw File
-Save a native `.excalidraw` document snapshot:
-```python
-# Save directly to the scenes repository directory
-call_mcp_tool(
-    "excalidraw",
-    "scene_storage",
-    {
-        "action": "save",
-        "name": "system-architecture",
-        "overwrite": True,
-    },
-)
-```
+## Step 3: Human-Editability Audit (`inspect_scene`)
 
----
+Call `inspect_scene(mode="elements", limit=200)` (or `mode="describe"`) and confirm the scene remains pleasant for humans to edit in Excalidraw:
+1. **Bound Connectors**: Every functional `arrow` has populated `startBinding.elementId` and `endBinding.elementId` (dragging a node moves its arrows cleanly).
+2. **Bound Text**: Shape and arrow labels carry `containerId` pointing to their host element rather than floating loose.
+3. **Unlocked Elements**: Elements have `locked: false` unless explicitly requested otherwise.
 
-## 5. Verification Checklist
+## Step 4: Save & Export
 
-Run through the [delivery-checklist.md](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/verify-and-editable-handoff/references/delivery-checklist.md) before marking the task complete:
+**Note on `EXCALIDRAW_TOOLSET`**:
+- With **`EXCALIDRAW_TOOLSET=full`**:
+  1. Native editable file: `scene_storage(action="save", name="<diagram-name>", overwrite=True)` (and optionally `format="obsidian"` or `action="share_url"` only when user requests upload/sharing).
+  2. High-res image: `export_png(name="<diagram-name>", directory="docs", scale=2.0, overwrite=True)` and/or `export_svg(...)`.
+- In default **`core` mode** (`scene_storage` / `export_png` / `export_svg` are full-only):
+  1. Use `inspect_scene(mode="resource", resource_uri="excalidraw://active/scene.json")` to obtain the validated `.excalidraw` JSON and inform the user if they want PNG/SVG/file saving enabled (`EXCALIDRAW_TOOLSET=full`), or write/deliver only if appropriate to the workspace request.
 
-- [ ] `auto_fix_layout(dry_run=True)` reports status `"no_changes_needed"` (0 initial issues).
-- [ ] Visual preview inspected and verified clean.
-- [ ] All arrows have bound endpoints via `create_connector(source_id, target_id)`.
-- [ ] All shape labels bound directly to host shapes.
-- [ ] Dual export completed (`.png` and `.excalidraw`).
-
----
-
-## 6. Chaining
-
-This is the terminal skill in the Excalidraw pipeline:
-1. [diagram-planning](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/diagram-planning/SKILL.md) $\rightarrow$ Scope, tiers, and layout selection.
-2. [architecture-diagrams](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/architecture-diagrams/SKILL.md) or [flowcharts-and-processes](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/flowcharts-and-processes/SKILL.md) $\rightarrow$ Structural node placement.
-3. [human-style-and-polish](file:///home/chifuyu/Coding/Self/Projects/excalidraw-mcp/.skills/human-style-and-polish/SKILL.md) $\rightarrow$ Aesthetic refinement and semantic palette.
-4. **verify-and-editable-handoff** $\rightarrow$ Diagnostic verification, preview inspection, and delivery.
+Complete every item in [references/delivery-checklist.md](references/delivery-checklist.md) before reporting completion.
