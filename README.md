@@ -38,11 +38,11 @@ Operating directly on scene graphs and element trees in memory with FreeType fon
 - **Font-Aware Text Metrics**: Uses FreeType and Pillow to measure exact typographic envelopes, preventing label clipping inside rectangles, rhombuses, and ellipses.
 - **Automated Layout Repair (`auto_fix_layout`)**: Detects bounding box collisions, text clipping, and frame escapes, executing 5-phase de-collision and spacing with transactional regression rollback.
 - **Atomic Batch Authoring (`batch_mutate`)**: Enables agents to create, move, style, connect, lock, group, and repair up to 500 operations in a single roundtrip with dynamic `client_id` resolution.
-- **Halved Schema Context Footprint**: Minimalist tool contracts and compact minified JSON responses strip `outputSchema` overhead, reducing turn context usage by up to 50.4%.
-- **High-Resolution Headless Export**: Headless Pillow rasterization generating PNG exports up to 8192 px, vector SVG exports, Obsidian Excalidraw plugin Markdown files (`.excalidraw.md`), and inline vision previews (`preview`) capped to optimal model envelopes (`max_dimension=1568`).
+- **Compact Schema Context Footprint**: Shared `$defs`, stripped nullable/title schema clutter, and minified JSON responses keep the 14-tool `core` surface at ~5,118 `cl100k_base` tokens (`20,440` compact chars).
+- **High-Resolution Headless Export (`export_diagram`)**: Headless Pillow rasterization generating PNG exports up to 8192 px, vector SVG exports (`export_diagram(format="svg")`), Obsidian Excalidraw plugin Markdown files (`scene_storage(action="export", format="obsidian")`), and inline vision previews (`preview`) capped to optimal model envelopes (`max_dimension=1568`).
 - **Interactive Live Canvas (`live_server`)**: Real-time Starlette/Uvicorn WebSocket visualizer streaming agent mutations live into an open browser tab.
-- **Encrypted Web Sharing (`export_to_excalidraw_url`)**: Publishes scenes directly to excalidraw.com using 128-bit AES-GCM client-side encryption.
-- **Bundled Agent Skills**: Packages 6 prompt and pattern guides covering architecture design, flowcharts, 60-30-10 color palettes, and quality gates, installable via `exca-mcp install-skills` (including automatic discovery for Claude Code via `exca-mcp install-skills --claude`).
+- **Encrypted Web Sharing (`scene_storage`)**: Publishes scenes directly to excalidraw.com using 128-bit AES-GCM client-side encryption via `scene_storage(action="share_url")`.
+- **Bundled Agent Skills**: Packages 5 agent skills covering architecture design, flowcharts, 60-30-10 color palettes, planning, and quality gates (plus `.skills/scripts/validate_scene.py`), installable via `exca-mcp install-skills` (including Claude Code discovery via `--claude` and Codex CLI via `--codex`).
 
 ---
 
@@ -88,12 +88,17 @@ exca-mcp print-config cursor      # Cursor (.cursor/mcp.json)
 exca-mcp print-config zed         # Zed (settings.json)
 exca-mcp print-config windsurf    # Windsurf
 exca-mcp print-config opencode    # OpenCode
+exca-mcp print-config codex       # Codex CLI (TOML snippet)
 exca-mcp print-config antigravity # Google Antigravity / Gemini CLI
 
 # Install agent skills into your editor
 exca-mcp install-skills --claude    # ~/.claude/skills/excalidraw/
 exca-mcp install-skills --cursor    # .cursor/skills/
 exca-mcp install-skills --windsurf  # .windsurf/skills/
+exca-mcp install-skills --codex     # ~/.codex/skills/
+exca-mcp install-skills --opencode  # ~/.config/opencode/skills/
+exca-mcp install-skills --agents    # ~/.agents/skills/
+exca-mcp install-skills --agy       # ~/.gemini/antigravity/skills/
 exca-mcp install-skills --target <path>
 ```
 
@@ -171,7 +176,7 @@ EXPOSE 8000
 CMD ["exca-mcp", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
-> **Security Note**: When binding to non-loopback addresses (`0.0.0.0`), the server prints a warning to `stderr` because MCP does not provide built-in client authentication. Always protect network-exposed instances behind an authenticated reverse proxy (e.g., Envoy, Traefik, NGINX) or private cluster VPC.
+> **Security Note**: Loopback Streamable HTTP binds default to Host/Origin protection enabled and isolate scenes per `Mcp-Session-Id`. For any shared or non-loopback deployment (`0.0.0.0`), set `EXCALIDRAW_HTTP_TOKEN` (validated on `Authorization: Bearer` or `X-Auth-Token`, excluding `/health`) and configure `EXCALIDRAW_HTTP_ALLOWED_HOSTS` / `EXCALIDRAW_HTTP_ALLOWED_ORIGINS` behind an authenticated TLS reverse proxy. See [docs/security.md](docs/security.md).
 
 > For configuration in OpenCode, Claude Code CLI, Gemini/Antigravity CLI, or Docker environments, see [docs/operations.md](docs/operations.md#extended-client-configurations).
 
@@ -183,16 +188,16 @@ Excalidraw MCP provides two toolset profiles controlled by the `EXCALIDRAW_TOOLS
 
 | Profile | Tools | Context Overhead | Primary Capabilities |
 |---|---:|---:|---|
-| **`core`** *(default)* | **12** | **~3,133 tokens** | Primitives (`create_shape`, `create_connector`, `add_text`, `add_frame`), mutations (`update_element`, `delete`, `clear`, `undo`), atomic batches (`batch_mutate`), inspection (`inspect_scene`), layout repair (`auto_fix_layout`), and vision previews (`preview`). |
-| **`full`** | **21** | **~5,628 tokens** | Includes all `core` tools plus file storage (`scene_storage`), disk export (`export_png`, `export_svg`), generators (`generate_diagram`), element locking/grouping (`manage_element_state`), viewport framing (`set_viewport`), live browser sync (`live_server`), cloud sharing (`export_to_excalidraw_url`), and design rules (`read_diagram_guide`). |
+| **`core`** *(default)* | **14** | **~5,118 `cl100k_base` tokens** | Primitives (`create_shape`, `create_connector`, `add_text`, `add_frame`), mutations (`update_element`, `delete`, `clear`, `undo`), atomic batches (`batch_mutate`), inspection (`inspect_scene`), layout repair (`auto_fix_layout`), vision previews (`preview`), file persistence & encrypted sharing (`scene_storage`), and PNG/SVG disk export (`export_diagram`). |
+| **`full`** | **18** | **~7,232 `cl100k_base` tokens** | Includes all `core` tools plus generators (`generate_diagram`), element locking/grouping (`manage_element_state`), viewport framing (`set_viewport`), and live browser sync (`live_server`). Design guides are available on `excalidraw://guide/{topic}`. |
 
-To enable the complete 21-tool profile:
+To enable the complete 18-tool profile:
 
 ```bash
 export EXCALIDRAW_TOOLSET=full
 ```
 
-See [docs/tools.md](docs/tools.md) for the complete reference of all 21 tools, safety annotations, parameter schemas, and MCP resources.
+See [docs/tools.md](docs/tools.md) for the complete reference of all 18 tools, safety annotations, parameter schemas, and MCP resources.
 
 ---
 
@@ -249,7 +254,7 @@ cd excalidraw-mcp
 # Synchronize dependencies with uv (including test & dev tools)
 uv sync --locked
 
-# Run the full test suite (551 unit & integration tests)
+# Run the full test suite
 uv run --locked pytest tests/
 
 # Run code quality gates (linting & typechecking)

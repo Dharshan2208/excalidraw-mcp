@@ -21,7 +21,7 @@ flowchart TD
 
     subgraph ProtocolEdge["MCP Protocol Gateway (FastMCP)"]
         RPC["stdio JSON-RPC 2.0 Handler"]
-        Filter["Toolset Filter (core: 12 / full: 20)"]
+        Filter["Toolset Filter (core: 14 / full: 18)"]
         ResMgr["Resource & Prompt Registry"]
     end
 
@@ -63,10 +63,10 @@ flowchart TD
 - Implements the MCP JSON-RPC 2.0 specification over standard input/output (`stdio`).
 - Registers tools with explicit input and output schemas, JSON Schema constraints, and safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`).
 - Controls tool schema exposure based on `EXCALIDRAW_TOOLSET`:
-  - `core` (default): 12 curated tools (~5,048 compact tokens).
-  - `full`: 21 tools (~7,937 compact tokens).
-- Strips redundant `outputSchema` definitions and serializes tool outputs to minified compact JSON, eliminating wire duplication.
-- Serves static and parameterized MCP resources (`excalidraw://capabilities`, `excalidraw://fonts`, `excalidraw://guide/{topic}`, `exca-mcp://skills/index`) and task prompts.
+  - `core` (default): 14 curated tools (~5,118 `cl100k_base` tokens compact JSON).
+  - `full`: 18 tools (~7,232 `cl100k_base` tokens compact JSON).
+- Strips redundant `outputSchema` definitions, hoists shared `$defs`, flattens nullable unions, and serializes tool outputs to minified compact JSON.
+- Serves static and parameterized MCP resources (`excalidraw://capabilities`, `excalidraw://fonts`, `excalidraw://guide/{topic}`, `exca-mcp://skills/index`, `exca-mcp://skills/{name}`) and task prompts.
 
 ### 2. State & Transaction Engine (`SceneService`)
 - **Single Source of Truth (`SceneState`)**: Maintains the active scene elements, app state, and embedded files in memory.

@@ -16,7 +16,20 @@
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "EXCALIDRAW_TOOLSET",
+          "description": "Tool exposure profile ('core' default 14 tools, 'full' 18 tools).",
+          "isRequired": false,
+          "default": "core"
+        },
+        {
+          "name": "EXCALIDRAW_SCENE_DIR",
+          "description": "Directory for persisted .excalidraw scenes and exports.",
+          "isRequired": false
+        }
+      ]
     }
   ]
 }

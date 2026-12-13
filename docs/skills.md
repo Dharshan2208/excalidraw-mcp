@@ -1,6 +1,6 @@
 # Agent Skills Distribution
 
-`exca-mcp` ships with **six production-quality Agent Skills** and supporting reference documents designed to teach AI agents how to produce clean, human-crafted diagrams that are easy to open and edit in [excalidraw.com](https://excalidraw.com).
+`exca-mcp` ships with **five Agent Skills**, supporting reference documents, and a deterministic validator script designed to teach AI agents how to produce clean, human-crafted diagrams that are easy to open and edit in [excalidraw.com](https://excalidraw.com).
 
 To ensure every user can access these skills regardless of environment, `exca-mcp` provides **three unified distribution mechanisms**:
 
@@ -12,7 +12,7 @@ To ensure every user can access these skills regardless of environment, `exca-mc
 
 ### A. PyPI Package Distribution
 
-All six skills and their nested reference guides are packaged directly inside the `exca-mcp` wheel and source distributions under `excalidraw_mcp/skills/`.
+All five skills, their nested reference guides, the deterministic scene validator, and skill evals are packaged directly inside the `exca-mcp` wheel and source distributions under `excalidraw_mcp/skills/`.
 
 When you install `exca-mcp` via `uvx` or `pip`, all skill assets are bundled automatically:
 
@@ -37,8 +37,6 @@ excalidraw_mcp/skills/
 │   ├── SKILL.md
 │   └── references/
 │       └── entry-tool-decision-tree.md
-├── excalidraw-workflow/
-│   └── SKILL.md
 ├── flowcharts-and-processes/
 │   ├── SKILL.md
 │   └── references/
@@ -48,10 +46,14 @@ excalidraw_mcp/skills/
 │   └── references/
 │       ├── anti-patterns.md
 │       └── palette-catalog.md
-└── verify-and-editable-handoff/
-    ├── SKILL.md
-    └── references/
-        └── delivery-checklist.md
+├── verify-and-editable-handoff/
+│   ├── SKILL.md
+│   └── references/
+│       └── delivery-checklist.md
+├── evals/
+│   └── evals.json
+└── scripts/
+    └── validate_scene.py
 ```
 
 ---
@@ -63,17 +65,16 @@ When connected to an MCP host, `exca-mcp` exposes the complete skills library th
 #### 1. Skill Discovery Index
 - **`exca-mcp://skills/index`** (`application/json`): A catalog listing all available skills, summaries, supporting references, cross-skill relationships, and recommended workflow pipelines.
 
-#### 2. Individual Skill Resources (`text/markdown`)
-Agents can fetch the complete `SKILL.md` instructions for any skill via stable URIs:
+#### 2. Individual Skill Resource Template (`text/markdown`)
+Agents can fetch any skill's complete `SKILL.md` on demand via the URI template **`exca-mcp://skills/{name}`** (`{name}` values listed in `exca-mcp://skills/index`):
 - `exca-mcp://skills/architecture-diagrams`: Multi-tier cloud, distributed backend, and infrastructure architecture design.
 - `exca-mcp://skills/diagram-planning`: Upfront planning, density capping ($\le 15$ nodes), layout tiering, and entry tool selection.
-- `exca-mcp://skills/excalidraw-workflow`: Foundational MCP tool usage, element creation, and active canvas operations.
 - `exca-mcp://skills/flowcharts-and-processes`: Flowcharts, decision trees, CI/CD pipelines, and state machines.
 - `exca-mcp://skills/human-style-and-polish`: Organic hand-drawn aesthetics, 60-30-10 semantic palettes, typography hierarchy, and geometric clearances.
-- `exca-mcp://skills/verify-and-editable-handoff`: 5-step quality gate, geometry diagnostics, visual PNG preview inspection, and dual format export.
+- `exca-mcp://skills/verify-and-editable-handoff`: 5-step quality gate, geometry diagnostics, visual PNG preview inspection, and `.excalidraw` / `.png` / Obsidian export.
 
-#### 3. Reference Resources (`text/markdown`)
-Detailed visual catalogs and geometric specifications are accessible individually:
+#### 3. Reference Resource Template (`text/markdown`)
+Detailed catalogs and geometric specifications are available on demand via **`exca-mcp://skills/{name}/references/{ref}`**:
 - `exca-mcp://skills/architecture-diagrams/references/architecture-patterns`: Coordinate systems, tier grids, side columns, and component dimensions.
 - `exca-mcp://skills/diagram-planning/references/entry-tool-decision-tree`: Decision tree and tradeoff matrix for selecting the right MCP entry tool.
 - `exca-mcp://skills/flowcharts-and-processes/references/flowchart-patterns`: Terminal shapes, diamond dimensions, decision outlets, and perimeter loops.
@@ -95,7 +96,7 @@ The server registers 5 reusable prompts that guide agents through end-to-end dia
 
 ### C. CLI Skills Installer (`exca-mcp install-skills`)
 
-Users who prefer local skill files can install all six skills and reference documents directly into their AI agent's directory using the CLI installer.
+Users who prefer local skill files can install all five skills, references, and validator script directly into their AI agent's directory using the CLI installer.
 
 #### Basic Usage
 
@@ -108,13 +109,25 @@ uvx exca-mcp install-skills --claude
 uvx exca-mcp install-skills --claude --dry-run
 ```
 
-Install into Cursor or Windsurf IDE:
+Install into Cursor, Windsurf, Codex, OpenCode, or Antigravity:
 ```bash
 # Cursor IDE (installs to .cursor/skills/)
 uvx exca-mcp install-skills --cursor
 
 # Windsurf IDE (installs to .windsurf/skills/)
 uvx exca-mcp install-skills --windsurf
+
+# Codex CLI (installs to ~/.codex/skills/)
+uvx exca-mcp install-skills --codex
+
+# OpenCode (installs to ~/.config/opencode/skills/)
+uvx exca-mcp install-skills --opencode
+
+# Cross-client agents convention (~/.agents/skills/)
+uvx exca-mcp install-skills --agents
+
+# Antigravity CLI (installs to ~/.gemini/antigravity/skills/)
+uvx exca-mcp install-skills --agy
 ```
 
 Install all skills into a global agent skills directory:

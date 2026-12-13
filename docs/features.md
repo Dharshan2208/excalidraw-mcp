@@ -9,7 +9,7 @@ This document provides a comprehensive breakdown of the core features and capabi
 - **Mermaid Support (`generate_diagram(format="mermaid")`)**: Convert standard Mermaid `flowchart` and `graph` syntax (including subgraphs, common node shapes, and edge labels) directly into native, editable Excalidraw elements.
 - **Architecture Shorthand (`generate_diagram(format="architecture")`)**: Rapidly sketch multi-component architectures using simple comma- or newline-delimited prompts (e.g. `box: Frontend, db: Postgres, circle: Redis`).
 - **Layered Graph Generator (`generate_diagram(format="graph")`)**: Programmatic hierarchical graph layout with topological ranking, clustered frame grouping, and edge routing.
-- **Design Guidelines (`read_diagram_guide`)**: Built-in design guidance for agents covering 60-30-10 color palettes, dimensions, and visual hierarchy.
+- **Design Guidelines (`excalidraw://guide/{topic}`)**: Built-in MCP design resource covering 60-30-10 color palettes, dimensions, typography, arrows, and visual hierarchy.
 
 ---
 
@@ -37,9 +37,8 @@ This document provides a comprehensive breakdown of the core features and capabi
 
 - **Unified Scene Inspection (`inspect_scene`)**: Single entry point for high-level semantic summaries (`summary`), natural-language topological descriptions (`describe`), element searches (`find`), and paginated listings (`elements`).
 - **Inline Agent Previews (`preview`)**: Generates base64 image previews directly into LLM turns with aspect-ratio dimension capping (`max_dimension=1568`) and selectable output formats (`png` or `jpeg`).
-- **High-Resolution PNG Export (`export_png`)**: Headless Pillow rasterization supporting dynamic export dimensions up to 8192 px without a browser runtime.
-- **Native Document Persistence (`scene_storage`)**: Atomically saves, loads, lists, exports, and imports complete Excalidraw Schema v2 JSON files (`.excalidraw`).
-- **Client-Side Encrypted Sharing (`export_to_excalidraw_url`)**: Publishes scenes directly to excalidraw.com using 128-bit AES-GCM client-side encryption.
+- **High-Resolution PNG & Vector SVG Export (`export_diagram`)**: Headless Pillow rasterization (`format="png"`, dynamic export up to 8192 px) and pure-Python SVG output (`format="svg"`), exposed in the default `core` profile.
+- **Native Document Persistence & Sharing (`scene_storage`)**: Atomically saves, loads, lists, exports (`excalidraw` / `obsidian`), imports Excalidraw Schema v2 JSON documents, and publishes client-side 128-bit AES-GCM encrypted excalidraw.com URLs (`scene_storage(action="share_url")`) in the default `core` profile.
 
 ---
 
@@ -52,7 +51,7 @@ This document provides a comprehensive breakdown of the core features and capabi
 
 ## 6. First-Class Agent Skills
 
-- Six bundled engineering diagram skills installable via CLI (`exca-mcp install-skills`) and discoverable via MCP resources (`exca-mcp://skills/index`) and task prompts. See [docs/skills.md](skills.md).
+- Five bundled engineering diagram skills (plus `.skills/scripts/validate_scene.py` and `.skills/evals/evals.json`) installable via CLI (`exca-mcp install-skills`) and discoverable via MCP resources (`exca-mcp://skills/index`, `exca-mcp://skills/{name}`) and task prompts. See [docs/skills.md](skills.md).
 
 ---
 

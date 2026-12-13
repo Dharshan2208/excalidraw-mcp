@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>Inspect the active architecture diagram. Find the frame representing Tier 3 (Application Core &amp; Transaction Orchestrator) and trace all outgoing connectors from nodes inside that frame whose target lies inside a different frame. What is the exact first line of the label of the Tier 3 component that originates those cross-tier connectors?</question>
+    <answer>SceneService (Master Facade)</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Trace the multi-hop path starting from the browser visualizer clients in Tier 1, moving through the security/firewall edge and the ASGI live server engine, and ending at the core orchestrator in Tier 3. What is the exact label on the dashed connector immediately entering the Tier 3 core orchestrator along that path?</question>
+    <answer>Sync Mutations</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect all rectangle components inside the Tier 5 frame (Rendering, Export &amp; Cloud Integration) and filter to those with light coral/red fill (#ffe3e3). How many outgoing connectors originate from all such #ffe3e3 Tier 5 rectangles combined?</question>
+    <answer>1</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Find the component shape in Tier 2 whose label still displays an outdated tool count ("27 Core / 48 Full Tools"). Compute the sum of its width and height in pixels as an integer.</question>
+    <answer>520</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Examine every rectangle contained in the Tier 4 frame (Layout, Routing &amp; Geometry Subsystems). Exactly one component in that frame has a different pixel height than its three siblings. What is the parenthesized tool name shown in its label?</question>
+    <answer>auto_fix_layout</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Query elements outside all frames (frameId is null) in the top-right legend region (x &gt;= 1080 and y &lt;= 125), excluding arrows and excluding the outer legend background rectangle itself. How many standalone elements (swatches, swatch labels, legend title, and legend key text) are inside that legend region?</question>
+    <answer>14</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Run read-only geometry diagnostics (auto_fix_layout with dry_run=true) and also inspect all 20 arrows in the scene. Is it true that the diagram passes diagnostics with status "no_changes_needed" AND every arrow in the diagram has elbowed=true? Answer True or False.</question>
+    <answer>False</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Filter all connectors in the scene that use a dashed stroke (strokeStyle="dashed") and identify the one inside Tier 6 that links local file storage to the MCP resource provider. What is its exact connector label?</question>
+    <answer>Read Resource URI</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Inspect the active diagram to find the smallest pixel fontSize used on any text element, then read the excalidraw://guide/typography resource to look up the recommended font_scale value for "connector_label". Return them separated by a slash as "&lt;smallest_scene_fontSize&gt;/&lt;connector_label_fontSize&gt;".</question>
+    <answer>11/14</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Compare the count of arrows traveling from Tier 1 nodes into Tier 2 nodes against the count of arrows leaving Tier 3's SceneService directly into Tier 4, Tier 5, and Tier 6 nodes combined. What is (Tier3_to_Tier4_5_6_count - Tier1_to_Tier2_count)?</question>
+    <answer>5</answer>
+  </qa_pair>
+</evaluation>

@@ -10,30 +10,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    name: Run Test Suite & Quality Gates
+  lint-and-typecheck:
+    name: Code Quality Gates
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-          version: "latest"
 
-      - name: Set up Python
-        run: uv python install 3.12
+      - name: Verify tag matches pyproject.toml version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          test "${TAG_VERSION}" = "${PKG_VERSION}"
+
+      - name: Lint with Ruff
+        run: uvx ruff check excalidraw_mcp tests .skills/scripts/validate_scene.py
+
+      - name: Type Check with Mypy
+        run: uv run --with mypy mypy excalidraw_mcp
+
+      - name: Verify uv.lock consistency
+        run: uv lock --check
+
+  test:
+    name: Test Suite (Python ${{ matrix.python-version }})
+    needs: lint-and-typecheck
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
 
       - name: Install dependencies
         run: uv sync --locked
 
       - name: Byte-compile verification
-        run: uv run python -B -m compileall -q -f main.py excalidraw_mcp tests
+        run: uv run --locked python -B -m compileall -q -f main.py excalidraw_mcp tests .skills/scripts
 
-      - name: Run unit & contract tests
-        run: uv run --locked python -B -m unittest discover -s tests -v
+      - name: Run full pytest suite
+        run: uv run --locked pytest tests/ -q
 
   build:
     name: Build Wheel & Sdist

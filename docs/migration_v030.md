@@ -1,6 +1,6 @@
 # Migration Guide: Upgrading to exca-mcp v0.3.0
 
-Version 0.3.0 introduces a major rationalization of the Excalidraw MCP tool surface. It reduces schema token consumption by over 50%, streamlines agent workflows, and promotes atomic batch authoring to the default profile, while retaining 100% of the underlying geometry, layout, routing, export, and interactive capabilities.
+Version 0.3.0 introduced a major rationalization of the Excalidraw MCP tool surface. Subsequent updates in v0.5.0 further refined this to **14 `core` tools** (`scene_storage` and merged `export_diagram` promoted to `core`) and **18 `full` tools** (`export_png`, `export_svg`, `export_to_excalidraw_url`, and `read_diagram_guide` consolidated/removed — see [docs/tools.md](tools.md)).
 
 ---
 
@@ -106,7 +106,7 @@ create_connector(source_id=r1["rectangle_id"], target_id=r2["rectangle_id"], lab
 batch_mutate(operations=[
     {"action": "add_rectangle", "client_id": "api", "x": 100, "y": 100, "width": 140, "height": 70, "label": "API Gateway"},
     {"action": "add_diamond", "client_id": "auth", "x": 320, "y": 100, "width": 100, "height": 100, "label": "Auth Check"},
-    {"action": "connect", "from_id": "$api", "to_id": "$auth", "label": "Authorize"},
+    {"action": "connect", "source_id": "client:api", "target_id": "client:auth", "label": "Authorize"},
     {"action": "auto_fix_layout", "repair_scope": "all"}
 ])
 ```

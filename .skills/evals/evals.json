@@ -1,0 +1,118 @@
+{
+  "skill_name": "excalidraw-skills",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Map our payments service (React SPA, Kong gateway, Auth/Checkout/Ledger Go microservices, Postgres, Redis, Stripe webhook, and a Datadog telemetry side column) into an editable .excalidraw file and high-resolution PNG.",
+      "expected_output": "Multi-tier cloud architecture diagram inside tier frames with left-to-right columns, semantic 60-30-10 palette, bound orthogonal connectors, clean geometry validation, and both .excalidraw and .png exports.",
+      "files": [],
+      "expectations": [
+        "At least 3 frame containers organize ingress, core services, and storage tiers.",
+        "Zero bounding-box overlaps, zero text overflows, and zero frame escapes via .skills/scripts/validate_scene.py.",
+        "Every connector binds startBinding and endBinding to shape IDs.",
+        "All generated elements keep locked=false and adhere to <=4 distinct fill colors.",
+        "Outputs both a valid Schema v2 .excalidraw file and a PNG image >= 1200px wide."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "Draw our CI/CD release pipeline flowchart: build image, run unit tests, lint check; if unit tests fail retry up to 2 times then alert Slack, otherwise run canary deploy, smoke test, and promote to production.",
+      "expected_output": "Flowchart with one start pill, labeled decision diamonds with explicit Yes/No outlets, non-intersecting perimeter retry loop, distinct success/failure terminals, and PNG preview.",
+      "files": [],
+      "expectations": [
+        "Contains 1 start rounded rectangle and at least 2 terminal nodes with distinct fill strokes.",
+        "Contains >=2 decision diamonds whose bound text ends with '?'.",
+        "Each diamond emits >=2 bound outgoing connectors carrying non-empty branch labels.",
+        "Retry loop routes outside core nodes with zero connector-obstacle collisions."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Diagram our entire 22-service enterprise platform spanning mobile apps, Edge CDN, Kafka, Flink, 8 domain services, 4 databases, and 5 SaaS webhooks.",
+      "expected_output": "Upfront scope plan splitting the 22 services into a <=15-node Level-1 Context diagram or modular views before drawing, avoiding a cluttered single-canvas hairball.",
+      "files": [],
+      "expectations": [
+        "Agent explicitly identifies node-count cap (<=15) and groups services before drawing.",
+        "Primary diagram contains <=15 domain nodes on the active canvas.",
+        "Zero overlaps and zero frame escapes reported by auto_fix_layout(dry_run=True) and validate_scene.py."
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Load docs/architecture.excalidraw, insert a Redis Cluster cache box near SceneService without disturbing unrelated frames or breaking existing arrows, revalidate layout, and re-export PNG.",
+      "expected_output": "Surgical scene edit preserving original element IDs for surviving nodes, attaching bound connectors to the new cache node, and exporting updated deliverables.",
+      "files": ["docs/architecture.excalidraw"],
+      "expectations": [
+        "Over 95% of untouched original element IDs are preserved in the exported .excalidraw JSON.",
+        "New Redis Cluster rectangle is connected via bound arrows with clean routing.",
+        "Zero new overlaps or frame escapes introduced during edit."
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Create a 4-step OAuth2 PKCE flow showing the POST /oauth/token request payload in a dark-themed code block next to the Token Endpoint node.",
+      "expected_output": "Editable Excalidraw sequence/flow with an embedded syntax-highlighted dark code block aligned cleanly without overlap.",
+      "files": [],
+      "expectations": [
+        "Scene includes a code block created via batch_mutate(action='add_code_block') with dark theme.",
+        "Code block sits cleanly beside the Token Endpoint box with zero overlaps and legible text width.",
+        "Connectors between OAuth actors preserve valid bindings."
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "Convert this Mermaid state machine into an editable Excalidraw diagram and fix any crooked routing: flowchart LR; Draft --> Review; Review -->|Approve| Published; Review -->|Reject| Draft",
+      "expected_output": "Clean Mermaid import via generate_diagram(format='mermaid') followed by geometry inspection and preview.",
+      "files": [],
+      "expectations": [
+        "Valid Excalidraw Schema v2 document containing Draft, Review, and Published shapes.",
+        "Directed labeled connectors for Approve and Reject remain attached on drag.",
+        "Return loop routes around shapes cleanly without passing through unrelated boxes."
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "Turn this Mermaid sequenceDiagram between Browser, API Gateway, and Auth0 into an editable Excalidraw diagram.",
+      "expected_output": "Recognizes sequenceDiagram is unsupported by generate_diagram(format='mermaid') (which handles flowchart/graph) and constructs clean swimlane primitives instead.",
+      "files": [],
+      "expectations": [
+        "Produces a native Excalidraw diagram modeling Browser, API Gateway, and Auth0 interactions cleanly.",
+        "Does not fail silently or dump raw Mermaid markdown text onto the canvas.",
+        "Passes validate_scene.py with zero overlaps and zero unbound labels."
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "Create 3 decision diamonds carrying long condition labels ('Has Valid OAuth2 Refresh Token?', 'Exceeds Regional Rate Quota?', 'Requires Step-Up MFA Verification?') plus monospace endpoint annotations.",
+      "expected_output": "Proportionally sized diamond gates and legible typography hierarchy with zero clipped characters.",
+      "files": [],
+      "expectations": [
+        "Every diamond measures >=180px wide and >=110px high so inscribed text stays inside edges.",
+        "Annotations use monospace fontFamily ('monospace') with clear size contrast against headings.",
+        "validate_scene.py reports text_overflow_count == 0."
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "Design a 5-node event bus topology and export it for both our repository docs (PNG + .excalidraw) and our Obsidian vault (.excalidraw.md).",
+      "expected_output": "Valid scene saved/exported across Schema v2 JSON, high-res PNG, and escaped Obsidian Excalidraw markdown.",
+      "files": [],
+      "expectations": [
+        "Produces .excalidraw JSON, .png image, and .excalidraw.md file.",
+        "Obsidian file parses cleanly without unescaped comment delimiters.",
+        "validate_scene.py passes on the source .excalidraw JSON."
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "Build a 6-node microservices architecture diagram where a human can drag any service rectangle in excalidraw.com and its label and arrows move with it.",
+      "expected_output": "Fully bound human-editable diagram using bound labels, start/end arrow bindings, and unlocked elements.",
+      "files": [],
+      "expectations": [
+        "validate_scene.py reports unbound_label_count == 0.",
+        "validate_scene.py reports unbound_arrow_count == 0.",
+        "validate_scene.py reports locked_count == 0."
+      ]
+    }
+  ]
+}

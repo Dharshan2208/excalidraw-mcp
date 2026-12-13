@@ -2,11 +2,7 @@
   "mcpServers": {
     "excalidraw": {
       "command": "uvx",
-      "args": [
-        "--from",
-        "git+https://github.com/Dharshan2208/excalidraw-mcp.git",
-        "exca-mcp"
-      ]
+      "args": ["exca-mcp"]
     }
   }
 }
