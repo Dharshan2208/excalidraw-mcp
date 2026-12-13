@@ -85,14 +85,31 @@ flowchart TD
 - Analyzes font metrics and string lengths using FreeType and Pillow.
 - Ensures text labels fit within inscribed rectangular, rhombus, and ellipse boundaries with proper internal margins.
 
-#### Automated Layout Repair Engine (`auto_fix.py`)
+#### Automated Layout Repair Engine (`auto_fix.py` / `auto_fix_layout`)
 - Implements a deterministic 5-phase repair pipeline:
-  1. Container text clipping expansion outward from center.
-  2. Overlap minimal-displacement de-collision along the axis of least resistance.
+  1. Container text clipping expansion outward from center (never modifies user label text).
+  2. Minimal-displacement overlap resolution along the axis of least resistance (preserves grouped elements and shapes marked `customData.allow_overlap = true`).
   3. Frame boundary containment padding expansion.
-  4. Obstacle-aware connector rerouting.
-  5. Component spacing adjustments for crowded nodes.
-- Enforces an automated rollback guarantee: if a repair phase introduces new collisions or worsens defect counts, the transaction rolls back cleanly. See [docs/auto-fix-layout.md](auto-fix-layout.md).
+  4. Obstacle-aware connector rerouting around intermediate obstacles.
+  5. Component spacing adjustments (`min_gap` threshold scaled by `min_gap * 0.65`, ~`19.5px` at default `30.0px`).
+- **Repair controls**: `dry_run` (simulate without mutating state), `repair_scope` (`"all" | "overlaps" | "connectors" | "containment" | "text" | "spacing"`), `aggressiveness` (`"gentle"` `0.8x` | `"balanced"` `1.0x` | `"aggressive"` `1.35x`), and `verbose` (`False` returns compact summaries).
+- **Transactional Rollback Guarantee**: Snapshots the active scene before applying repairs; if post-repair diagnostics detect regression, restores the snapshot cleanly (`rolled_back = True`), or returns `status = "no_changes_needed"` when clean.
+
+```mermaid
+flowchart LR
+    P0["Defect Diagnostics"] --> P1["Phase 1: Text Clipping Expansion"]
+    P1 --> P2["Phase 2: Minimal De-Collision"]
+    P2 --> P3["Phase 3: Frame Padding Expansion"]
+    P3 --> P4["Phase 4: Connector Rerouting"]
+    P4 --> P5["Phase 5: Node Spacing Adjustment"]
+    P5 --> P6{"Defects Improved?"}
+    P6 -- "Yes" --> P7["Commit Revision"]
+    P6 -- "Regression Detected" --> P8["Rollback to Snapshot"]
+```
+
+| Before Auto-Fix (Overlapping & Crowded Nodes) | After Auto-Fix (Repaired Clearances & Aligned Routing) |
+|---|---|
+| ![Before Auto-Fix](images/before_autofix.png) | ![After Auto-Fix](images/after_autofix.png) |
 
 ### 4. Rendering & Export Subsystems
 - **Headless Rasterization (`renderer.py`)**: Pillow-powered rasterization generating PNG exports up to 8192 px and inline previews capped to model envelopes (`max_dimension=1568`).

@@ -6,7 +6,6 @@
 > ```bash
 > export EXCALIDRAW_TOOLSET=full
 > ```
-> For migrating existing workflows from v0.2.x, see [docs/migration_v030.md](migration_v030.md).
 
 All tools feature strictly typed Pydantic parameters with descriptions, flattened schemas, stripped `outputSchema` overhead, minified compact JSON response serialization, explicit titles, and complete MCP safety annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`).
 
@@ -238,4 +237,72 @@ generate_diagram(
     format="architecture",
     prompt="box: Client Web App, box: API Gateway, circle: Redis Cache, db: Postgres Primary"
 )
+
+# From structured Sugiyama graph nodes and edges
+generate_diagram(
+    format="graph",
+    nodes=[
+        {"id": "client", "label": "Client", "shape": "rectangle"},
+        {"id": "api", "label": "API", "shape": "diamond"},
+        {"id": "db", "label": "Database", "shape": "ellipse"},
+        {"id": "cache", "label": "Cache", "shape": "rectangle"}
+    ],
+    edges=[
+        {"id": "request", "source": "client", "target": "api", "label": "HTTP"},
+        {"id": "persist", "source": "api", "target": "db"},
+        {"id": "lookup", "source": "api", "target": "cache", "label": "read"}
+    ],
+    layout="layered",               # "layered" (acyclic) | "horizontal" | "vertical" (supports cycles)
+    direction="horizontal"
+)
+```
+
+Graph generation is deterministic (`node_map` / `edge_map` map caller IDs to element IDs), wraps labels at 24 characters with dynamic boundary padding, enforces unique IDs with no self-loops, and rejects inputs exceeding 200 nodes, 500 edges, 2,000 chars per label, or 200 chars per logical ID (preserving previous scene state on error).
+
+---
+
+## 6. End-to-End Workflows
+
+### Multi-Tier Cloud Architecture
+
+```python
+f_ingress = add_frame(name="Tier 1: Edge & Ingress", x=100, y=100, w=1100, h=160)
+f_services = add_frame(name="Tier 2: Core Microservices", x=100, y=300, w=1100, h=180)
+f_data = add_frame(name="Tier 3: Persistence & Storage", x=100, y=520, w=1100, h=180)
+
+dns = create_shape(type="rectangle", x=140, y=140, w=220, h=80, label="Route 53 DNS", frame_id=f_ingress["frame_id"], backgroundColor="#f8f9fa")
+alb = create_shape(type="rectangle", x=440, y=140, w=220, h=80, label="Application Load Balancer", frame_id=f_ingress["frame_id"], backgroundColor="#e7f5ff", strokeColor="#1971c2")
+
+api = create_shape(type="rectangle", x=240, y=350, w=240, h=90, label="API Gateway Service\nNode.js / Express", frame_id=f_services["frame_id"], backgroundColor="#e7f5ff", strokeColor="#1971c2")
+worker = create_shape(type="rectangle", x=620, y=350, w=240, h=90, label="Background Worker\nPython / Celery", frame_id=f_services["frame_id"], backgroundColor="#e7f5ff", strokeColor="#1971c2")
+
+db = create_shape(type="rectangle", x=240, y=570, w=240, h=90, label="PostgreSQL Primary\nAmazon RDS", frame_id=f_data["frame_id"], backgroundColor="#e6fcf5", strokeColor="#0ca678")
+redis = create_shape(type="rectangle", x=620, y=570, w=240, h=90, label="Redis Cache\nElastiCache Cluster", frame_id=f_data["frame_id"], backgroundColor="#fff9db", strokeColor="#f59f00")
+
+create_connector(source_id=dns["rectangle_id"], target_id=alb["rectangle_id"], label="HTTPS / 443", elbowed=True)
+create_connector(source_id=alb["rectangle_id"], target_id=api["rectangle_id"], label="Forward", elbowed=True)
+create_connector(source_id=api["rectangle_id"], target_id=db["rectangle_id"], label="SQL Read/Write", elbowed=True)
+create_connector(source_id=api["rectangle_id"], target_id=redis["rectangle_id"], label="Cache Lookup", elbowed=True)
+create_connector(source_id=worker["rectangle_id"], target_id=db["rectangle_id"], label="Batch Write", elbowed=True)
+
+auto_fix_layout(dry_run=False, aggressiveness="balanced", min_gap=30.0)
+preview(max_dimension=1568, format="png")
+```
+
+### Decision Flowchart
+
+```python
+start = create_shape(type="rectangle", x=300, y=100, w=180, h=60, label="Start Deployment", roundness="round", backgroundColor="#e6fcf5", strokeColor="#0ca678")
+build = create_shape(type="rectangle", x=300, y=210, w=180, h=70, label="Build Container Image", backgroundColor="#e7f5ff", strokeColor="#1971c2")
+decision = create_shape(type="diamond", x=290, y=330, w=200, h=110, label="Smoke Tests Pass?", backgroundColor="#fff9db", strokeColor="#f59f00")
+success = create_shape(type="rectangle", x=300, y=490, w=180, h=60, label="Deploy to Prod (Success)", roundness="round", backgroundColor="#ebfbee", strokeColor="#2b8a3e")
+failed = create_shape(type="rectangle", x=580, y=355, w=180, h=60, label="Alert & Abort (Failed)", roundness="round", backgroundColor="#fff5f5", strokeColor="#c92a2a")
+
+create_connector(source_id=start["rectangle_id"], target_id=build["rectangle_id"], elbowed=True)
+create_connector(source_id=build["rectangle_id"], target_id=decision["diamond_id"], elbowed=True)
+create_connector(source_id=decision["diamond_id"], target_id=success["rectangle_id"], label="Yes", elbowed=True)
+create_connector(source_id=decision["diamond_id"], target_id=failed["rectangle_id"], label="No", elbowed=True)
+
+auto_fix_layout(dry_run=False)
+preview(max_dimension=1568)
 ```

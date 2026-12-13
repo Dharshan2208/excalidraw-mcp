@@ -221,7 +221,7 @@ auto_fix_layout(dry_run=False, aggressiveness="balanced")
 preview(max_dimension=1568, format="png")
 ```
 
-For comprehensive end-to-end multi-tier cloud and flowchart workflows, see [docs/features.md](docs/features.md#end-to-end-workflow-examples).
+For comprehensive end-to-end multi-tier cloud and flowchart workflows, see [docs/tools.md](docs/tools.md#6-end-to-end-workflows).
 
 ---
 
@@ -229,15 +229,11 @@ For comprehensive end-to-end multi-tier cloud and flowchart workflows, see [docs
 
 | Guide | Description |
 |---|---|
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical architecture, subsystem request flow, state management, and geometry algorithms. |
-| [docs/features.md](docs/features.md) | Detailed capability breakdown and end-to-end workflow examples. |
-| [docs/tools.md](docs/tools.md) | Complete MCP tools reference, parameter schemas, code examples, resources, and task prompts. |
-| [docs/auto-fix-layout.md](docs/auto-fix-layout.md) | 5-phase layout repair engine, parameters, visual comparisons, and rollback guarantees. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical architecture, subsystem flow, `auto_fix_layout` 5-phase visual repair, and routing/font engines. |
+| [docs/tools.md](docs/tools.md) | Complete MCP tools reference, schemas, Sugiyama graph generation, end-to-end workflows, resources, and prompts. |
 | [docs/operations.md](docs/operations.md) | Environment variables reference, storage semantics, extended client configurations, and troubleshooting. |
-| [docs/security.md](docs/security.md) | Security model, write sandboxing, live server origin protection, and cloud sharing encryption. |
-| [docs/skills.md](docs/skills.md) | Packaged agent skills catalog, design guides, and CLI installer (`exca-mcp install-skills`). |
-| [docs/graph-generation.md](docs/graph-generation.md) | Structured Sugiyama layered graph generation, ranking, and geometry rules. |
-| [docs/migration_v030.md](docs/migration_v030.md) | Migration guide mapping all 48 legacy v0.2.x tools to v0.3.0 equivalents. |
+| [docs/security.md](docs/security.md) | Security model, write sandboxing, HTTP/WS origin & token protection, and cloud sharing encryption. |
+| [docs/skills.md](docs/skills.md) | Packaged agent skills catalog, evaluation scripts, and CLI installer (`exca-mcp install-skills`). |
 | [CHANGELOG.md](CHANGELOG.md) | Version release history and migration notes. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Developer guide, test suite execution, and pull request guidelines. |
 | [SECURITY.md](SECURITY.md) | Vulnerability disclosure procedures and policy. |

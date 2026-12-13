@@ -66,23 +66,30 @@ class Phase4PackagingAndCITests(unittest.TestCase):
         for flag in ("--claude", "--cursor", "--windsurf", "--codex", "--opencode", "--agents", "--agy"):
             self.assertIn(flag, skills_doc)
 
-        features_doc = (REPO_ROOT / "docs" / "features.md").read_text(encoding="utf-8")
-        self.assertNotIn("read_diagram_guide", features_doc)
-        self.assertNotIn("export_to_excalidraw_url", features_doc)
-        self.assertNotIn("export_png", features_doc)
-        self.assertIn("export_diagram", features_doc)
-        self.assertIn('scene_storage(action="share_url")', features_doc)
-
         arch_doc = (REPO_ROOT / "docs" / "ARCHITECTURE.md").read_text(encoding="utf-8")
         self.assertIn("14 curated tools", arch_doc)
         self.assertIn("18 tools", arch_doc)
+        self.assertIn("images/before_autofix.png", arch_doc)
+        self.assertIn("images/after_autofix.png", arch_doc)
         self.assertNotIn("12 curated tools", arch_doc)
         self.assertNotIn("21 tools", arch_doc)
+        self.assertNotIn("auto-fix-layout.md", arch_doc)
 
-        migration_doc = (REPO_ROOT / "docs" / "migration_v030.md").read_text(encoding="utf-8")
-        self.assertNotIn('"from_id"', migration_doc)
-        self.assertNotIn('"$api"', migration_doc)
-        self.assertIn('"source_id": "client:api"', migration_doc)
+        tools_doc = (REPO_ROOT / "docs" / "tools.md").read_text(encoding="utf-8")
+        self.assertIn("## 6. End-to-End Workflows", tools_doc)
+        self.assertIn('format="graph"', tools_doc)
+        self.assertNotIn("migration_v030.md", tools_doc)
+
+        for obsolete_doc in (
+            "docs/ROUTING_DESIGN.md",
+            "docs/migration_v030.md",
+            "docs/improvement-plan.md",
+            "docs/graph-generation.md",
+            "docs/features.md",
+            "docs/auto-fix-layout.md",
+        ):
+            self.assertFalse((REPO_ROOT / obsolete_doc).exists(), f"Obsolete doc still exists: {obsolete_doc}")
+            self.assertNotIn(obsolete_doc, readme, f"README still links removed doc: {obsolete_doc}")
 
 
 class Phase4EvalHarnessTests(unittest.TestCase):
