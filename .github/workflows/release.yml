@@ -29,7 +29,7 @@ jobs:
           test "${TAG_VERSION}" = "${PKG_VERSION}"
 
       - name: Lint with Ruff
-        run: uvx ruff check excalidraw_mcp tests .skills/scripts/validate_scene.py
+        run: uvx ruff check excalidraw_mcp tests skills/scripts/validate_scene.py
 
       - name: Type Check with Mypy
         run: uv run --with mypy mypy excalidraw_mcp
@@ -59,7 +59,7 @@ jobs:
         run: uv sync --locked
 
       - name: Byte-compile verification
-        run: uv run --locked python -B -m compileall -q -f main.py excalidraw_mcp tests .skills/scripts
+        run: uv run --locked python -B -m compileall -q -f main.py excalidraw_mcp tests skills/scripts
 
       - name: Run full pytest suite
         run: uv run --locked pytest tests/ -q

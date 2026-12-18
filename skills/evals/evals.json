@@ -8,7 +8,7 @@
       "files": [],
       "expectations": [
         "At least 3 frame containers organize ingress, core services, and storage tiers.",
-        "Zero bounding-box overlaps, zero text overflows, and zero frame escapes via .skills/scripts/validate_scene.py.",
+        "Zero bounding-box overlaps, zero text overflows, and zero frame escapes via skills/scripts/validate_scene.py.",
         "Every connector binds startBinding and endBinding to shape IDs.",
         "All generated elements keep locked=false and adhere to <=4 distinct fill colors.",
         "Outputs both a valid Schema v2 .excalidraw file and a PNG image >= 1200px wide."

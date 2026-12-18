@@ -116,7 +116,7 @@ def get_skills_root() -> Traversable | Path:
     Checks:
     1. EXCALIDRAW_SKILLS_DIR environment variable override.
     2. Packaged importlib.resources directory (`excalidraw_mcp.skills`).
-    3. Git checkout / editable source repository fallback (`.skills` directory).
+    3. Git checkout / editable source repository fallback (`skills` directory).
     """
     # 1. Environment variable override
     env_dir = os.environ.get("EXCALIDRAW_SKILLS_DIR")
@@ -136,8 +136,8 @@ def get_skills_root() -> Traversable | Path:
     except Exception:
         pass
 
-    # 3. Source repository root (.skills directory)
-    src_skills = Path(__file__).resolve().parent.parent / ".skills"
+    # 3. Source repository root (skills directory)
+    src_skills = Path(__file__).resolve().parent.parent / "skills"
     if src_skills.is_dir():
         return src_skills
 
