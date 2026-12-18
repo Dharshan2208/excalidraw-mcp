@@ -94,7 +94,7 @@ class Phase4PackagingAndCITests(unittest.TestCase):
 
 class Phase4EvalHarnessTests(unittest.TestCase):
     def test_validate_scene_script_passes_clean_and_flags_defects(self):
-        script = REPO_ROOT / ".skills" / "scripts" / "validate_scene.py"
+        script = REPO_ROOT / "skills" / "scripts" / "validate_scene.py"
         self.assertTrue(script.is_file(), f"Missing validator script: {script}")
 
         svc = SceneService()
@@ -233,7 +233,7 @@ class Phase4EvalHarnessTests(unittest.TestCase):
             self.assertGreater(bad_report["locked_count"], 0)
 
     def test_skill_evals_json_valid(self):
-        evals_path = REPO_ROOT / ".skills" / "evals" / "evals.json"
+        evals_path = REPO_ROOT / "skills" / "evals" / "evals.json"
         self.assertTrue(evals_path.is_file(), f"Missing skill evals file: {evals_path}")
         payload = json.loads(evals_path.read_text(encoding="utf-8"))
         self.assertIn("skill_name", payload)

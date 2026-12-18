@@ -197,12 +197,12 @@ class SkillsDistributionTests(unittest.TestCase):
             names = tf.getnames()
 
             for name in EXPECTED_SKILLS:
-                skill_found = any(n.endswith(f".skills/{name}/SKILL.md") for n in names)
+                skill_found = any(n.endswith(f"/skills/{name}/SKILL.md") for n in names)
                 self.assertTrue(skill_found, f"Missing {name}/SKILL.md in sdist")
 
                 for ref in EXPECTED_REFERENCES[name]:
                     ref_found = any(
-                        n.endswith(f".skills/{name}/references/{ref}.md") for n in names
+                        n.endswith(f"/skills/{name}/references/{ref}.md") for n in names
                     )
                     self.assertTrue(ref_found, f"Missing {name}/references/{ref}.md in sdist")
 
