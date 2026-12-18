@@ -42,7 +42,7 @@ Operating directly on scene graphs and element trees in memory with FreeType fon
 - **High-Resolution Headless Export (`export_diagram`)**: Headless Pillow rasterization generating PNG exports up to 8192 px, vector SVG exports (`export_diagram(format="svg")`), Obsidian Excalidraw plugin Markdown files (`scene_storage(action="export", format="obsidian")`), and inline vision previews (`preview`) capped to optimal model envelopes (`max_dimension=1568`).
 - **Interactive Live Canvas (`live_server`)**: Real-time Starlette/Uvicorn WebSocket visualizer streaming agent mutations live into an open browser tab.
 - **Encrypted Web Sharing (`scene_storage`)**: Publishes scenes directly to excalidraw.com using 128-bit AES-GCM client-side encryption via `scene_storage(action="share_url")`.
-- **Bundled Agent Skills**: Packages 5 agent skills covering architecture design, flowcharts, 60-30-10 color palettes, planning, and quality gates (plus `.skills/scripts/validate_scene.py`), installable via `exca-mcp install-skills` (including Claude Code discovery via `--claude` and Codex CLI via `--codex`).
+- **Bundled Agent Skills**: Packages 5 agent skills covering architecture design, flowcharts, 60-30-10 color palettes, planning, and quality gates (plus `.skills/scripts/validate_scene.py`), installable via `excalimcp install-skills` (including Claude Code discovery via `--claude` and Codex CLI via `--codex`).
 
 ---
 
@@ -69,37 +69,37 @@ python -m excalidraw_mcp
 |---|---|---|
 | **uvx** *(Recommended)* | `uvx excalimcp` | Zero-install ephemeral execution. |
 | **pip** | `pip install excalimcp` | Standard Python package installation. |
-| **Docker** | `docker run -i --rm exca-mcp` | Containerized execution via stdio. |
-| **Source** | `uv sync --locked && uv run exca-mcp` | Local clone for development. |
+| **Docker** | `docker run -i --rm excalimcp` | Containerized execution via stdio. |
+| **Source** | `uv sync --locked && uv run excalimcp` | Local clone for development. |
 
 ---
 
 ## CLI Utilities
 
-`exca-mcp` includes built-in subcommands for environment diagnostics, configuration generation, and agent skill distribution:
+`excalimcp` includes built-in subcommands for environment diagnostics, configuration generation, and agent skill distribution:
 
 ```bash
 # Run environment & dependency diagnostics (Python, fonts, storage, skills)
-exca-mcp doctor
+excalimcp doctor
 
 # Print copy-pasteable client configuration JSON
-exca-mcp print-config claude      # Claude Desktop / Claude Code
-exca-mcp print-config cursor      # Cursor (.cursor/mcp.json)
-exca-mcp print-config zed         # Zed (settings.json)
-exca-mcp print-config windsurf    # Windsurf
-exca-mcp print-config opencode    # OpenCode
-exca-mcp print-config codex       # Codex CLI (TOML snippet)
-exca-mcp print-config antigravity # Google Antigravity / Gemini CLI
+excalimcp print-config claude      # Claude Desktop / Claude Code
+excalimcp print-config cursor      # Cursor (.cursor/mcp.json)
+excalimcp print-config zed         # Zed (settings.json)
+excalimcp print-config windsurf    # Windsurf
+excalimcp print-config opencode    # OpenCode
+excalimcp print-config codex       # Codex CLI (TOML snippet)
+excalimcp print-config antigravity # Google Antigravity / Gemini CLI
 
 # Install agent skills into your editor
-exca-mcp install-skills --claude    # ~/.claude/skills/excalidraw/
-exca-mcp install-skills --cursor    # .cursor/skills/
-exca-mcp install-skills --windsurf  # .windsurf/skills/
-exca-mcp install-skills --codex     # ~/.codex/skills/
-exca-mcp install-skills --opencode  # ~/.config/opencode/skills/
-exca-mcp install-skills --agents    # ~/.agents/skills/
-exca-mcp install-skills --agy       # ~/.gemini/antigravity/skills/
-exca-mcp install-skills --target <path>
+excalimcp install-skills --claude    # ~/.claude/skills/excalidraw/
+excalimcp install-skills --cursor    # .cursor/skills/
+excalimcp install-skills --windsurf  # .windsurf/skills/
+excalimcp install-skills --codex     # ~/.codex/skills/
+excalimcp install-skills --opencode  # ~/.config/opencode/skills/
+excalimcp install-skills --agents    # ~/.agents/skills/
+excalimcp install-skills --agy       # ~/.gemini/antigravity/skills/
+excalimcp install-skills --target <path>
 ```
 
 ---
@@ -117,7 +117,7 @@ Add to `claude_desktop_config.json`:
   "mcpServers": {
     "excalidraw": {
       "command": "uvx",
-      "args": ["exca-mcp"]
+      "args": ["excalimcp"]
     }
   }
 }
@@ -132,7 +132,7 @@ Add to `.cursor/mcp.json` or Global MCP Settings:
   "mcpServers": {
     "excalidraw": {
       "command": "uvx",
-      "args": ["exca-mcp"]
+      "args": ["excalimcp"]
     }
   }
 }
@@ -148,7 +148,7 @@ Add to `~/.config/zed/settings.json`:
     "excalidraw": {
       "command": {
         "path": "uvx",
-        "args": ["exca-mcp"]
+        "args": ["excalimcp"]
       }
     }
   }
@@ -161,10 +161,10 @@ Excalidraw MCP natively supports the MCP `streamable-http` transport for remote 
 
 ```bash
 # Local development daemon (binds to 127.0.0.1:8000/mcp)
-exca-mcp --transport streamable-http --port 8000
+excalimcp --transport streamable-http --port 8000
 
 # Container / Kubernetes daemon (binds to 0.0.0.0:8000/mcp)
-exca-mcp --transport streamable-http --host 0.0.0.0 --port 8000
+excalimcp --transport streamable-http --host 0.0.0.0 --port 8000
 ```
 
 Minimal Dockerfile for remote deployments:
@@ -173,7 +173,7 @@ Minimal Dockerfile for remote deployments:
 FROM python:3.12-slim
 RUN pip install --no-cache-dir excalimcp
 EXPOSE 8000
-CMD ["exca-mcp", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["excalimcp", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
 ```
 
 > **Security Note**: Loopback Streamable HTTP binds default to Host/Origin protection enabled and isolate scenes per `Mcp-Session-Id`. For any shared or non-loopback deployment (`0.0.0.0`), set `EXCALIDRAW_HTTP_TOKEN` (validated on `Authorization: Bearer` or `X-Auth-Token`, excluding `/health`) and configure `EXCALIDRAW_HTTP_ALLOWED_HOSTS` / `EXCALIDRAW_HTTP_ALLOWED_ORIGINS` behind an authenticated TLS reverse proxy. See [docs/security.md](docs/security.md).
@@ -233,7 +233,7 @@ For comprehensive end-to-end multi-tier cloud and flowchart workflows, see [docs
 | [docs/tools.md](docs/tools.md) | Complete MCP tools reference, schemas, Sugiyama graph generation, end-to-end workflows, resources, and prompts. |
 | [docs/operations.md](docs/operations.md) | Environment variables reference, storage semantics, extended client configurations, and troubleshooting. |
 | [docs/security.md](docs/security.md) | Security model, write sandboxing, HTTP/WS origin & token protection, and cloud sharing encryption. |
-| [docs/skills.md](docs/skills.md) | Packaged agent skills catalog, evaluation scripts, and CLI installer (`exca-mcp install-skills`). |
+| [docs/skills.md](docs/skills.md) | Packaged agent skills catalog, evaluation scripts, and CLI installer (`excalimcp install-skills`). |
 | [CHANGELOG.md](CHANGELOG.md) | Version release history and migration notes. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Developer guide, test suite execution, and pull request guidelines. |
 | [SECURITY.md](SECURITY.md) | Vulnerability disclosure procedures and policy. |

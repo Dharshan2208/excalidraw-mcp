@@ -20,4 +20,4 @@ RUN pip install --no-cache-dir .
 
 USER appuser
 
-ENTRYPOINT ["exca-mcp"]
+ENTRYPOINT ["excalimcp"]

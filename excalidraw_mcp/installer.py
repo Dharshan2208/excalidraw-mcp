@@ -1,4 +1,4 @@
-"""CLI installer for agent skills in exca-mcp.
+"""CLI installer for agent skills in excalimcp.
 
 Copies packaged agent skills and references into user agent directories
 (such as ~/.skills/ or project-local .skills/) with safety guards against
@@ -216,7 +216,7 @@ def _build_claude_skill_content() -> str:
     frontmatter = (
         "---\n"
         "name: excalidraw\n"
-        "description: Design, edit, style, verify, and export human-friendly Excalidraw diagrams using exca-mcp MCP tools. "
+        "description: Design, edit, style, verify, and export human-friendly Excalidraw diagrams using excalimcp MCP tools. "
         "Make sure to use this skill whenever creating architecture diagrams, flowcharts, C4 topologies, modifying existing `.excalidraw` scenes, polishing visual clarity, or validating layout/export artifacts.\n"
         "---\n\n"
     )
@@ -452,7 +452,7 @@ def execute_installation(
 
 def format_list_output() -> str:
     """Format available skills and reference documents for listing."""
-    lines = ["Available Agent Skills in exca-mcp:", "=" * 50]
+    lines = ["Available Agent Skills in excalimcp:", "=" * 50]
     skills = list_skills()
 
     for skill_name in skills:
@@ -470,9 +470,9 @@ def format_list_output() -> str:
 
 
 def run_install_skills_cli(argv: Sequence[str] | None = None) -> int:
-    """CLI subcommand entry point for `exca-mcp install-skills`."""
+    """CLI subcommand entry point for `excalimcp install-skills`."""
     parser = argparse.ArgumentParser(
-        prog="exca-mcp install-skills",
+        prog="excalimcp install-skills",
         description="Install packaged agent skills and reference documents into your AI agent's directory.",
     )
     parser.add_argument(
@@ -566,16 +566,16 @@ def run_install_skills_cli(argv: Sequence[str] | None = None) -> int:
     if not args.claude and not target:
         print("Error: --target directory is required for installation (or specify a client flag).\n", file=sys.stderr)
         print("Quick options:", file=sys.stderr)
-        print("  • Claude Code CLI:   exca-mcp install-skills --claude", file=sys.stderr)
-        print("  • Codex:             exca-mcp install-skills --codex", file=sys.stderr)
-        print("  • OpenCode:          exca-mcp install-skills --opencode", file=sys.stderr)
-        print("  • Antigravity:       exca-mcp install-skills --agy", file=sys.stderr)
-        print("  • Shared Agents:     exca-mcp install-skills --agents", file=sys.stderr)
-        print("  • Cursor:            exca-mcp install-skills --cursor", file=sys.stderr)
-        print("  • Windsurf:          exca-mcp install-skills --windsurf", file=sys.stderr)
-        print("  • Custom Directory:  exca-mcp install-skills --target <path>", file=sys.stderr)
-        print("  • List Skills:       exca-mcp install-skills --list\n", file=sys.stderr)
-        print("Run 'exca-mcp install-skills --help' for details.", file=sys.stderr)
+        print("  • Claude Code CLI:   excalimcp install-skills --claude", file=sys.stderr)
+        print("  • Codex:             excalimcp install-skills --codex", file=sys.stderr)
+        print("  • OpenCode:          excalimcp install-skills --opencode", file=sys.stderr)
+        print("  • Antigravity:       excalimcp install-skills --agy", file=sys.stderr)
+        print("  • Shared Agents:     excalimcp install-skills --agents", file=sys.stderr)
+        print("  • Cursor:            excalimcp install-skills --cursor", file=sys.stderr)
+        print("  • Windsurf:          excalimcp install-skills --windsurf", file=sys.stderr)
+        print("  • Custom Directory:  excalimcp install-skills --target <path>", file=sys.stderr)
+        print("  • List Skills:       excalimcp install-skills --list\n", file=sys.stderr)
+        print("Run 'excalimcp install-skills --help' for details.", file=sys.stderr)
         return 1
 
     planner = plan_claude_installation if args.claude else plan_installation

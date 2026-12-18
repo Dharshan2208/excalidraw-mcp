@@ -1,6 +1,6 @@
 # Operations and Production Readiness
 
-This document describes the operational architecture, configuration reference, storage semantics, client integrations, and production readiness guidelines for the Excalidraw MCP Server (`exca-mcp`).
+This document describes the operational architecture, configuration reference, storage semantics, client integrations, and production readiness guidelines for the Excalidraw MCP Server (`excalimcp`).
 
 ---
 
@@ -74,7 +74,7 @@ Add to `opencode.json` or `~/.config/opencode/config.json`:
   "mcp": {
     "excalidraw": {
       "type": "local",
-      "command": ["uvx", "exca-mcp"]
+      "command": ["uvx", "excalimcp"]
     }
   }
 }
@@ -85,13 +85,13 @@ Add to `opencode.json` or `~/.config/opencode/config.json`:
 Register with Claude Code:
 
 ```bash
-claude mcp add excalidraw uvx exca-mcp
+claude mcp add excalidraw uvx excalimcp
 ```
 
 To configure with the full profile:
 
 ```bash
-claude mcp add excalidraw -e EXCALIDRAW_TOOLSET=full uvx exca-mcp
+claude mcp add excalidraw -e EXCALIDRAW_TOOLSET=full uvx excalimcp
 ```
 
 ### Google Antigravity / Gemini CLI
@@ -103,7 +103,7 @@ Add to root `mcp.json`:
   "mcpServers": {
     "excalidraw": {
       "command": "uvx",
-      "args": ["exca-mcp"]
+      "args": ["excalimcp"]
     }
   }
 }
@@ -118,7 +118,7 @@ Run containerized over stdio (`-i` interactive flag required for standard input)
   "mcpServers": {
     "excalidraw": {
       "command": "docker",
-      "args": ["run", "-i", "--rm", "exca-mcp"]
+      "args": ["run", "-i", "--rm", "excalimcp"]
     }
   }
 }

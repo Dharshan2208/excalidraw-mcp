@@ -1,6 +1,6 @@
 # Security Guide
 
-This document describes the security model, configuration, and controls for the Excalidraw MCP Server (`exca-mcp`).
+This document describes the security model, configuration, and controls for the Excalidraw MCP Server (`excalimcp`).
 
 ---
 
@@ -8,7 +8,7 @@ This document describes the security model, configuration, and controls for the 
 
 Excalidraw MCP communicates with AI agents over standard input/output (`stdio`) using the Model Context Protocol (MCP) JSON-RPC 2.0 specification.
 
-- **Local Process Execution**: When running as an MCP stdio server, `exca-mcp` executes locally as a child process of your MCP client (Claude Desktop, Cursor, Zed, OpenCode, Codex, Antigravity, etc.).
+- **Local Process Execution**: When running as an MCP stdio server, `excalimcp` executes locally as a child process of your MCP client (Claude Desktop, Cursor, Zed, OpenCode, Codex, Antigravity, etc.).
 - **Process Isolation**: The server operates with the privileges of the executing user account. It does not spawn background processes or listen on network sockets unless the optional live server is explicitly launched.
 
 ---
@@ -31,7 +31,7 @@ The server strictly restricts filesystem write access to prevent directory trave
 - Export payloads are bounded by `EXCALIDRAW_MAX_EXPORT_BYTES` (default 25 MB).
 - Image names are validated against `^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`.
 
-### 3. Agent Skills Installation (`exca-mcp install-skills`)
+### 3. Agent Skills Installation (`excalimcp install-skills`)
 - Skill installation requires an explicit target directory (`--target <path>`).
 - Writing directly to the system root (`/`, `C:\`) is explicitly rejected.
 - Directory traversal and escaping symlinks are rejected.

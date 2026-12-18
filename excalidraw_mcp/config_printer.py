@@ -19,7 +19,7 @@ CLIENT_TEMPLATES: dict[str, Any] = {
             "mcpServers": {
                 "excalidraw": {
                     "command": "uvx",
-                    "args": ["exca-mcp"],
+                    "args": ["excalimcp"],
                 }
             }
         },
@@ -31,7 +31,7 @@ CLIENT_TEMPLATES: dict[str, Any] = {
             "mcpServers": {
                 "excalidraw": {
                     "command": "uvx",
-                    "args": ["exca-mcp"],
+                    "args": ["excalimcp"],
                 }
             }
         },
@@ -43,7 +43,7 @@ CLIENT_TEMPLATES: dict[str, Any] = {
             "mcpServers": {
                 "excalidraw": {
                     "command": "uvx",
-                    "args": ["exca-mcp"],
+                    "args": ["excalimcp"],
                 }
             }
         },
@@ -55,7 +55,7 @@ CLIENT_TEMPLATES: dict[str, Any] = {
             "mcpServers": {
                 "excalidraw": {
                     "command": "uvx",
-                    "args": ["exca-mcp"],
+                    "args": ["excalimcp"],
                 }
             }
         },
@@ -68,7 +68,7 @@ CLIENT_TEMPLATES: dict[str, Any] = {
                 "excalidraw": {
                     "command": {
                         "path": "uvx",
-                        "args": ["exca-mcp"],
+                        "args": ["excalimcp"],
                     }
                 }
             }
@@ -81,7 +81,7 @@ CLIENT_TEMPLATES: dict[str, Any] = {
             "mcp": {
                 "excalidraw": {
                     "type": "local",
-                    "command": ["uvx", "exca-mcp"],
+                    "command": ["uvx", "excalimcp"],
                 }
             }
         },
@@ -102,14 +102,14 @@ def get_client_config(client: str, full: bool = False) -> str:
 
     if client_key == "claude-code":
         env_flag = " -e EXCALIDRAW_TOOLSET=full" if full else ""
-        return f"claude mcp add excalidraw{env_flag} uvx exca-mcp\n"
+        return f"claude mcp add excalidraw{env_flag} uvx excalimcp\n"
 
     if client_key == "codex":
         lines = [
             "# Configuration for codex (~/.codex/config.toml)",
             "[mcp_servers.excalidraw]",
             'command = "uvx"',
-            'args = ["exca-mcp"]',
+            'args = ["excalimcp"]',
         ]
         if full:
             lines.extend(["", "[mcp_servers.excalidraw.env]", 'EXCALIDRAW_TOOLSET = "full"'])
@@ -135,9 +135,9 @@ def get_client_config(client: str, full: bool = False) -> str:
 
 
 def run_config_printer_cli(argv: list[str]) -> int:
-    """CLI handler for `exca-mcp print-config`."""
+    """CLI handler for `excalimcp print-config`."""
     parser = argparse.ArgumentParser(
-        prog="exca-mcp print-config",
+        prog="excalimcp print-config",
         description="Print copy-pasteable MCP client configuration snippets.",
     )
     parser.add_argument(

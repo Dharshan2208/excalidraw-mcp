@@ -1261,12 +1261,12 @@ def _is_loopback_host(host: str) -> bool:
 
 
 def _build_argument_parser() -> Any:
-    """Build the command-line argument parser for exca-mcp."""
+    """Build the command-line argument parser for excalimcp."""
     import argparse
     import os
 
     parser = argparse.ArgumentParser(
-        prog="exca-mcp",
+        prog="excalimcp",
         description="Excalidraw MCP Server: programmatic diagram generation, inspection, and repair.",
     )
     parser.add_argument(

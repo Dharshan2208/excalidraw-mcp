@@ -1,30 +1,30 @@
 # Agent Skills Distribution
 
-`exca-mcp` ships with **five Agent Skills**, supporting reference documents, and a deterministic validator script designed to teach AI agents how to produce clean, human-crafted diagrams that are easy to open and edit in [excalidraw.com](https://excalidraw.com).
+`excalimcp` ships with **five Agent Skills**, supporting reference documents, and a deterministic validator script designed to teach AI agents how to produce clean, human-crafted diagrams that are easy to open and edit in [excalidraw.com](https://excalidraw.com).
 
-To ensure every user can access these skills regardless of environment, `exca-mcp` provides **three unified distribution mechanisms**:
+To ensure every user can access these skills regardless of environment, `excalimcp` provides **three unified distribution mechanisms**:
 
 1. **PyPI Package Distribution**: All skills and references are bundled inside the published Python package. No git checkout or cloning is required.
 2. **MCP Resources & Prompts**: Connected AI clients can discover and read skill instructions directly over the MCP protocol without accessing the local filesystem.
-3. **CLI Skill Installer (`exca-mcp install-skills`)**: Users can install the skills and reference directories into their coding agent's local directory with a single command.
+3. **CLI Skill Installer (`excalimcp install-skills`)**: Users can install the skills and reference directories into their coding agent's local directory with a single command.
 
 ---
 
 ### A. PyPI Package Distribution
 
-All five skills, their nested reference guides, the deterministic scene validator, and skill evals are packaged directly inside the `exca-mcp` wheel and source distributions under `excalidraw_mcp/skills/`.
+All five skills, their nested reference guides, the deterministic scene validator, and skill evals are packaged directly inside the `excalimcp` wheel and source distributions under `excalidraw_mcp/skills/`.
 
-When you install `exca-mcp` via `uvx` or `pip`, all skill assets are bundled automatically:
+When you install `excalimcp` via `uvx` or `pip`, all skill assets are bundled automatically:
 
 ```bash
 # Ephemeral execution via uvx (fetches package and bundled skills)
-uvx exca-mcp
+uvx excalimcp
 
 # Or standard pip installation
-pip install exca-mcp
+pip install excalimcp
 ```
 
-At runtime, `exca-mcp` resolves skill instructions using Python's `importlib.resources` API, guaranteeing access across wheels, source checkouts, and isolated virtual environments without relying on internet access or GitHub availability.
+At runtime, `excalimcp` resolves skill instructions using Python's `importlib.resources` API, guaranteeing access across wheels, source checkouts, and isolated virtual environments without relying on internet access or GitHub availability.
 
 The packaged skills hierarchy:
 ```
@@ -60,7 +60,7 @@ excalidraw_mcp/skills/
 
 ### B. MCP Resources & Prompts
 
-When connected to an MCP host, `exca-mcp` exposes the complete skills library through standard MCP Resources and reusable Prompts.
+When connected to an MCP host, `excalimcp` exposes the complete skills library through standard MCP Resources and reusable Prompts.
 
 #### 1. Skill Discovery Index
 - **`exca-mcp://skills/index`** (`application/json`): A catalog listing all available skills, summaries, supporting references, cross-skill relationships, and recommended workflow pipelines.
@@ -94,7 +94,7 @@ The server registers 5 reusable prompts that guide agents through end-to-end dia
 
 ---
 
-### C. CLI Skills Installer (`exca-mcp install-skills`)
+### C. CLI Skills Installer (`excalimcp install-skills`)
 
 Users who prefer local skill files can install all five skills, references, and validator script directly into their AI agent's directory using the CLI installer.
 
@@ -103,49 +103,49 @@ Users who prefer local skill files can install all five skills, references, and 
 Install Claude Code CLI skill with automatic discovery:
 ```bash
 # Installs directly to ~/.claude/skills/excalidraw/ (or $CLAUDE_CONFIG_DIR/skills/excalidraw/)
-uvx exca-mcp install-skills --claude
+uvx excalimcp install-skills --claude
 
 # Preview planned changes without filesystem writes
-uvx exca-mcp install-skills --claude --dry-run
+uvx excalimcp install-skills --claude --dry-run
 ```
 
 Install into Cursor, Windsurf, Codex, OpenCode, or Antigravity:
 ```bash
 # Cursor IDE (installs to .cursor/skills/)
-uvx exca-mcp install-skills --cursor
+uvx excalimcp install-skills --cursor
 
 # Windsurf IDE (installs to .windsurf/skills/)
-uvx exca-mcp install-skills --windsurf
+uvx excalimcp install-skills --windsurf
 
 # Codex CLI (installs to ~/.codex/skills/)
-uvx exca-mcp install-skills --codex
+uvx excalimcp install-skills --codex
 
 # OpenCode (installs to ~/.config/opencode/skills/)
-uvx exca-mcp install-skills --opencode
+uvx excalimcp install-skills --opencode
 
 # Cross-client agents convention (~/.agents/skills/)
-uvx exca-mcp install-skills --agents
+uvx excalimcp install-skills --agents
 
 # Antigravity CLI (installs to ~/.gemini/antigravity/skills/)
-uvx exca-mcp install-skills --agy
+uvx excalimcp install-skills --agy
 ```
 
 Install all skills into a global agent skills directory:
 ```bash
-# Using uvx without installing exca-mcp globally
-uvx exca-mcp install-skills --target ~/.skills/
+# Using uvx without installing excalimcp globally
+uvx excalimcp install-skills --target ~/.skills/
 
 # Or using an existing pip installation
-exca-mcp install-skills --target ~/.skills/
+excalimcp install-skills --target ~/.skills/
 ```
 
 Install into a project-local or custom agent directory:
 ```bash
 # Project-local directory
-exca-mcp install-skills --target .skills/
+excalimcp install-skills --target .skills/
 
 # Custom AI agent directory (e.g., Cursor, Claude, Antigravity)
-exca-mcp install-skills --target ~/.agents/skills/
+excalimcp install-skills --target ~/.agents/skills/
 ```
 
 #### Safe Overwrite Controls
@@ -155,15 +155,15 @@ The installer includes strict safety guards to protect user modifications:
 - **Idempotent**: Re-running the command skips identical files with zero side effects.
 - **Force Replacement**: Use `--force` to explicitly replace existing files with the packaged canonical versions:
   ```bash
-  exca-mcp install-skills --target ~/.skills/ --force
+  excalimcp install-skills --target ~/.skills/ --force
   ```
 - **Dry-Run Preview**: Preview exactly which files would be installed, skipped, or overwritten without modifying the filesystem:
   ```bash
-  exca-mcp install-skills --target ~/.skills/ --dry-run
+  excalimcp install-skills --target ~/.skills/ --dry-run
   ```
 - **List Available Skills**: Inspect all packaged skills and reference files:
   ```bash
-  exca-mcp install-skills --list
+  excalimcp install-skills --list
   ```
 
 ---

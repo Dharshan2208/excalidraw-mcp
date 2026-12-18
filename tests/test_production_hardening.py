@@ -120,7 +120,7 @@ class EntrypointTests(unittest.TestCase):
 
         cfg_claude = get_client_config("claude-desktop")
         self.assertIn("mcpServers", cfg_claude)
-        self.assertIn("exca-mcp", cfg_claude)
+        self.assertIn("excalimcp", cfg_claude)
 
         cfg_zed = get_client_config("zed", full=True)
         self.assertIn("context_servers", cfg_zed)

@@ -1,4 +1,4 @@
-"""Agent skills loader and management utilities for exca-mcp.
+"""Agent skills loader and management utilities for excalimcp.
 
 Provides unified runtime access to packaged and local agent skills,
 supporting git checkouts, installed wheels, editable installs, and uvx execution.
@@ -420,7 +420,7 @@ Target System: {system_description}
 Preferred Style: {style}
 Export Base Name: {output_name}
 
-You are acting as a Principal Software Architect. Follow this strict 10-step process to design, create, and verify the architecture diagram using exca-mcp tools:
+You are acting as a Principal Software Architect. Follow this strict 10-step process to design, create, and verify the architecture diagram using excalimcp tools:
 
 ## 1. Inspect and Understand
 - Inspect the actual project codebase, services, data stores, external dependencies, and network boundaries.
@@ -484,7 +484,7 @@ Process Description: {process_description}
 Primary Flow Direction: {direction} (Top-to-Bottom: TB, Left-to-Right: LR)
 Export Base Name: {output_name}
 
-Follow these professional flowchart rules using exca-mcp tools:
+Follow these professional flowchart rules using excalimcp tools:
 
 1. Single Start Node: Exactly one entry point styled as a soft green pill (`create_shape(type="rectangle", roundness="round", backgroundColor="#e6fcf5", strokeColor="#0ca678")`).
 2. Explicit Decision Diamonds: Use `create_shape(type="diamond", ...)` strictly for conditional branches. Phrased as questions ending with `?`. Minimum dimensions 180x110px.

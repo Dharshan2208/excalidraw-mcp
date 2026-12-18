@@ -143,9 +143,9 @@ def run_diagnostics() -> dict[str, Any]:
 
 
 def run_doctor_cli(argv: list[str]) -> int:
-    """CLI handler for `exca-mcp doctor`."""
+    """CLI handler for `excalimcp doctor`."""
     parser = argparse.ArgumentParser(
-        prog="exca-mcp doctor",
+        prog="excalimcp doctor",
         description="Run non-destructive diagnostics on Excalidraw MCP runtime, fonts, and storage.",
     )
     parser.add_argument(

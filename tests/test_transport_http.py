@@ -82,7 +82,7 @@ class TestTransportCliParsing(unittest.TestCase):
             with patch("sys.stdout", stdout):
                 parse_cli_args(["--version"])
         self.assertEqual(ctx.exception.code, 0)
-        self.assertIn("exca-mcp", stdout.getvalue())
+        self.assertIn("excalimcp", stdout.getvalue())
 
     def test_help_lists_subcommands(self):
         stdout = io.StringIO()

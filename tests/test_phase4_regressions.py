@@ -36,7 +36,7 @@ class Phase4PackagingAndCITests(unittest.TestCase):
         mcp_json = json.loads((REPO_ROOT / "mcp.json").read_text(encoding="utf-8"))
         exca_cfg = mcp_json["mcpServers"]["excalidraw"]
         self.assertEqual(exca_cfg["command"], "uvx")
-        self.assertEqual(exca_cfg["args"], ["exca-mcp"])
+        self.assertEqual(exca_cfg["args"], ["excalimcp"])
 
         server_json = json.loads((REPO_ROOT / "server.json").read_text(encoding="utf-8"))
         pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")

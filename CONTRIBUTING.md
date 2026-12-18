@@ -1,6 +1,6 @@
 # Contributing to Excalidraw MCP
 
-Thank you for your interest in contributing to Excalidraw MCP (`exca-mcp`).
+Thank you for your interest in contributing to Excalidraw MCP (`excalimcp`).
 
 ## Development Setup
 

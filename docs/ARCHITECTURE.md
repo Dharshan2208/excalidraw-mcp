@@ -1,6 +1,6 @@
 # Architecture & Implementation
 
-This document provides a technical deep dive into the internal design, subsystems, and execution flow of the Excalidraw MCP Server (`exca-mcp`).
+This document provides a technical deep dive into the internal design, subsystems, and execution flow of the Excalidraw MCP Server (`excalimcp`).
 
 ![Excalidraw MCP Architecture](architecture.png)
 *Figure: Multi-tier architectural topology of the Excalidraw MCP server.*
