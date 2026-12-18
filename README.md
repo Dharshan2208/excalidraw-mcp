@@ -42,7 +42,7 @@ Operating directly on scene graphs and element trees in memory with FreeType fon
 - **High-Resolution Headless Export (`export_diagram`)**: Headless Pillow rasterization generating PNG exports up to 8192 px, vector SVG exports (`export_diagram(format="svg")`), Obsidian Excalidraw plugin Markdown files (`scene_storage(action="export", format="obsidian")`), and inline vision previews (`preview`) capped to optimal model envelopes (`max_dimension=1568`).
 - **Interactive Live Canvas (`live_server`)**: Real-time Starlette/Uvicorn WebSocket visualizer streaming agent mutations live into an open browser tab.
 - **Encrypted Web Sharing (`scene_storage`)**: Publishes scenes directly to excalidraw.com using 128-bit AES-GCM client-side encryption via `scene_storage(action="share_url")`.
-- **Bundled Agent Skills**: Packages 5 agent skills covering architecture design, flowcharts, 60-30-10 color palettes, planning, and quality gates (plus `.skills/scripts/validate_scene.py`), installable via `excalimcp install-skills` (including Claude Code discovery via `--claude` and Codex CLI via `--codex`).
+- **Bundled Agent Skills**: Packages 5 agent skills covering architecture design, flowcharts, 60-30-10 color palettes, planning, and quality gates (plus `skills/scripts/validate_scene.py`), installable via `npx skills add Dharshan2208/excalidraw-mcp` or `excalimcp install-skills` (including Claude Code discovery via `--claude` and Codex CLI via `--codex`).
 
 ---
 
@@ -92,6 +92,9 @@ excalimcp print-config codex       # Codex CLI (TOML snippet)
 excalimcp print-config antigravity # Google Antigravity / Gemini CLI
 
 # Install agent skills into your editor
+npx skills add Dharshan2208/excalidraw-mcp
+
+# Or use the bundled CLI installer
 excalimcp install-skills --claude    # ~/.claude/skills/excalidraw/
 excalimcp install-skills --cursor    # .cursor/skills/
 excalimcp install-skills --windsurf  # .windsurf/skills/

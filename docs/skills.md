@@ -94,11 +94,16 @@ The server registers 5 reusable prompts that guide agents through end-to-end dia
 
 ---
 
-### C. CLI Skills Installer (`excalimcp install-skills`)
+### C. `npx skills` & CLI Skills Installer (`excalimcp install-skills`)
 
-Users who prefer local skill files can install all five skills, references, and validator script directly into their AI agent's directory using the CLI installer.
+Users who prefer local skill files can install all five skills directly with `npx skills` or using the built-in CLI installer:
 
-#### Basic Usage
+```bash
+# Install via Vercel/agentskills CLI directly from GitHub
+npx skills add Dharshan2208/excalidraw-mcp
+```
+
+#### CLI Installer Basic Usage
 
 Install Claude Code CLI skill with automatic discovery:
 ```bash
