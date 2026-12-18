@@ -3,8 +3,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "exca-mcp"
-version = "0.5.0"
+name = "excalimcp"
+version = "0.5.1"
 description = "A local MCP server for creating and editing Excalidraw documents"
 readme = "README.md"
 license = "MIT"
@@ -47,6 +47,7 @@ Issues = "https://github.com/Dharshan2208/excalidraw-mcp/issues"
 Changelog = "https://github.com/Dharshan2208/excalidraw-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
+excalimcp = "excalidraw_mcp.server:main"
 exca-mcp = "excalidraw_mcp.server:main"
 excalidraw-mcp = "excalidraw_mcp.server:main"
 

@@ -135,7 +135,7 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(len(res.contents) > 0)
             data = json.loads(res.contents[0].content)
             self.assertEqual(data["active_toolset"], mode)
-            self.assertEqual(data["server_version"], "0.5.0")
+            self.assertEqual(data["server_version"], "0.5.1")
             self.assertIn("capabilities", data)
             self.assertIn("full_only_features", data["capabilities"])
             self.assertEqual(data["tool_count"], 18 if mode == "full" else 14)
@@ -145,6 +145,7 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
     def test_get_resource_supports_exca_mcp_skills_and_capabilities(self):
         from excalidraw_mcp.resources import get_resource
         from excalidraw_mcp.service import SceneService
+
         service = SceneService()
 
         # exca-mcp:// URI scheme for skills
@@ -160,7 +161,7 @@ class ToolsetRegistrationTests(unittest.IsolatedAsyncioTestCase):
 
         # excalidraw://capabilities resource via get_resource
         cap_res = get_resource(service, uri="excalidraw://capabilities")
-        self.assertEqual(cap_res["server_version"], "0.5.0")
+        self.assertEqual(cap_res["server_version"], "0.5.1")
         self.assertIn(cap_res["tool_count"], (14, 18))
 
     async def test_documentation_and_font_resources(self):
@@ -256,6 +257,7 @@ class Phase2ConsolidationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_batch_mutate_exposes_batch_operation_schema_and_matches_service_parity(self):
         from excalidraw_mcp.service import SceneService
+
         service = SceneService()
         server = create_server(service, toolset="core")
         batch_tool = await server.get_tool("batch_mutate")
@@ -268,10 +270,42 @@ class Phase2ConsolidationTests(unittest.IsolatedAsyncioTestCase):
                 "batch_mutate",
                 {
                     "operations": [
-                        {"action": "add_rectangle", "client_id": "a", "x": 100, "y": 100, "w": 100, "h": 60, "label": "A", "font_size": 14},
-                        {"action": "add_rectangle", "client_id": "obs", "x": 250, "y": 80, "w": 100, "h": 100, "label": "Obs"},
-                        {"action": "add_rectangle", "client_id": "b", "x": 420, "y": 100, "w": 100, "h": 60, "label": "B"},
-                        {"action": "connect", "client_id": "conn", "source_id": "a", "target_id": "b", "elbowed": True, "endArrowhead": "diamond"},
+                        {
+                            "action": "add_rectangle",
+                            "client_id": "a",
+                            "x": 100,
+                            "y": 100,
+                            "w": 100,
+                            "h": 60,
+                            "label": "A",
+                            "font_size": 14,
+                        },
+                        {
+                            "action": "add_rectangle",
+                            "client_id": "obs",
+                            "x": 250,
+                            "y": 80,
+                            "w": 100,
+                            "h": 100,
+                            "label": "Obs",
+                        },
+                        {
+                            "action": "add_rectangle",
+                            "client_id": "b",
+                            "x": 420,
+                            "y": 100,
+                            "w": 100,
+                            "h": 60,
+                            "label": "B",
+                        },
+                        {
+                            "action": "connect",
+                            "client_id": "conn",
+                            "source_id": "a",
+                            "target_id": "b",
+                            "elbowed": True,
+                            "endArrowhead": "diamond",
+                        },
                     ]
                 },
             )
@@ -285,7 +319,11 @@ class Phase2ConsolidationTests(unittest.IsolatedAsyncioTestCase):
                 "batch_mutate",
                 {
                     "operations": [
-                        {"action": "update_element", "element_id": data["ref_map"]["a"], "frame_id": data["ref_map"]["b"]}
+                        {
+                            "action": "update_element",
+                            "element_id": data["ref_map"]["a"],
+                            "frame_id": data["ref_map"]["b"],
+                        }
                     ]
                 },
                 raise_on_error=False,

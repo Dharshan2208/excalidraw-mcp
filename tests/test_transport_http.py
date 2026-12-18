@@ -31,12 +31,18 @@ class TestTransportCliParsing(unittest.TestCase):
             self.assertIsNone(opts.path)
 
     def test_explicit_cli_flags(self):
-        opts = parse_cli_args([
-            "--transport", "streamable-http",
-            "--host", "0.0.0.0",
-            "--port", "9090",
-            "--path", "/api/mcp",
-        ])
+        opts = parse_cli_args(
+            [
+                "--transport",
+                "streamable-http",
+                "--host",
+                "0.0.0.0",
+                "--port",
+                "9090",
+                "--path",
+                "/api/mcp",
+            ]
+        )
         self.assertEqual(opts.transport, "streamable-http")
         self.assertEqual(opts.host, "0.0.0.0")
         self.assertEqual(opts.port, 9090)
@@ -88,6 +94,7 @@ class TestTransportCliParsing(unittest.TestCase):
 
     def test_server_fastmcp_version_configured(self):
         from excalidraw_mcp.server import create_server, get_server_version
+
         server = create_server()
         self.assertEqual(server.version, get_server_version())
 
@@ -180,7 +187,7 @@ class TestStreamableHttpIntegration(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(health_resp.status_code, 200)
                 health_data = health_resp.json()
                 self.assertEqual(health_data["status"], "healthy")
-                self.assertEqual(health_data["version"], "0.5.0")
+                self.assertEqual(health_data["version"], "0.5.1")
 
             async with Client(url, timeout=5) as client:
                 tools = await client.list_tools()

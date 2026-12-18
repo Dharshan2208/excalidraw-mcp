@@ -3,7 +3,7 @@
   "name": "io.github.Dharshan2208/excalidraw-mcp",
   "title": "Excalidraw MCP",
   "description": "Local MCP server for creating, editing, and repairing Excalidraw diagrams with agent skills.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "repository": {
     "url": "https://github.com/Dharshan2208/excalidraw-mcp.git",
     "source": "github"
@@ -11,8 +11,8 @@
   "packages": [
     {
       "registryType": "pypi",
-      "identifier": "exca-mcp",
-      "version": "0.5.0",
+      "identifier": "excalimcp",
+      "version": "0.5.1",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

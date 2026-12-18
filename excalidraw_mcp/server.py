@@ -284,12 +284,8 @@ from excalidraw_mcp.config import configured_toolset
 from excalidraw_mcp.document import MIME_TYPE
 from excalidraw_mcp.service import SceneService
 
-MUTATING = ToolAnnotations(
-    readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False
-)
-READ_ONLY = ToolAnnotations(
-    readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False
-)
+MUTATING = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=False)
 
 
 def _style_kwargs(
@@ -317,9 +313,10 @@ def get_server_version() -> str:
     """Return dynamically detected package version with safe fallback."""
     try:
         from importlib.metadata import version
-        return version("exca-mcp")
+
+        return version("excalimcp")
     except Exception:
-        return "0.5.0"
+        return "0.5.1"
 
 
 def create_server(
@@ -331,9 +328,7 @@ def create_server(
         service = SceneService(session_id=session_id)
     elif session_id is not None:
         service = service.for_session(session_id)
-    active_toolset = (
-        toolset if toolset is not None else configured_toolset()
-    ).strip().lower()
+    active_toolset = (toolset if toolset is not None else configured_toolset()).strip().lower()
     is_full = active_toolset == "full"
     instructions = (
         "Design, edit, validate, and export human-friendly Excalidraw diagrams. Use add_frame, "
@@ -386,9 +381,7 @@ def create_server(
             font_family=font_family,
             font_size=font_size,
         )
-        res = invoke(
-            service.add_shape, shape_type, x, y, w, height, label, frame_id=frame_id, **style
-        )
+        res = invoke(service.add_shape, shape_type, x, y, w, height, label, frame_id=frame_id, **style)
         res_dict = dict(res)
         primary_id = res_dict.get("rectangle_id") or res_dict.get("circle_id") or res_dict.get("diamond_id")
         if primary_id:
@@ -497,9 +490,7 @@ def create_server(
 
     @mcp.tool(
         title="Clear Scene",
-        annotations=ToolAnnotations(
-            readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False
-        ),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=True, openWorldHint=False),
     )
     def clear() -> StatusResult:
         """Clear all elements and reset the active scene canvas."""
@@ -654,7 +645,10 @@ def create_server(
         ),
     )
     def batch_mutate(
-        operations: Annotated[list[BatchOperation], Field(description="Ordered mutation list executed atomically as one undoable revision.")],
+        operations: Annotated[
+            list[BatchOperation],
+            Field(description="Ordered mutation list executed atomically as one undoable revision."),
+        ],
     ) -> BatchResult:
         """Execute up to 500 element/frame/connector/layout operations atomically using client_id refs."""
         return invoke(
@@ -678,14 +672,17 @@ def create_server(
         ctx: Context | None = None,
     ) -> dict[str, Any]:
         """Diagnose and repair overlaps, clipped text, frame containment, and arrow routing safely."""
+
         def sync_progress(phase: int, total: int, msg: str):
             if ctx:
                 try:
                     import anyio.from_thread
+
                     anyio.from_thread.run(ctx.report_progress, phase, total, msg)
                 except Exception:
                     try:
                         import asyncio
+
                         loop = asyncio.get_running_loop()
                         loop.create_task(ctx.report_progress(phase, total, msg))
                     except Exception:
@@ -734,6 +731,7 @@ def create_server(
         """Read the current in-memory active canvas scene as native Excalidraw JSON."""
         doc, _ = service.state.snapshot()
         import json
+
         return json.dumps(doc, separators=(",", ":"))
 
     @mcp.resource("excalidraw://active", mime_type=MIME_TYPE)
@@ -741,6 +739,7 @@ def create_server(
         """Read the current in-memory active canvas scene."""
         doc, _ = service.state.snapshot()
         import json
+
         return json.dumps(doc, separators=(",", ":"))
 
     @mcp.resource("excalidraw://scenes/{name}.excalidraw", mime_type=MIME_TYPE)
@@ -752,6 +751,7 @@ def create_server(
     def fonts_resource() -> str:
         """Read discoverable fonts and semantic categories available on the server."""
         import json
+
         return json.dumps(invoke(service.list_fonts))
 
     @mcp.resource("excalidraw://guide/{topic}", mime_type="text/markdown")
@@ -838,9 +838,7 @@ def create_server(
                             rgb_im = PILImage.new("RGB", im.size, (255, 255, 255))
                             if im.mode == "P":
                                 im = im.convert("RGBA")  # type: ignore[assignment]
-                            rgb_im.paste(
-                                im, mask=im.split()[-1] if "A" in im.mode else None
-                            )
+                            rgb_im.paste(im, mask=im.split()[-1] if "A" in im.mode else None)
                             rgb_im.save(out_buf, format="JPEG", quality=85)
                         else:
                             im.save(out_buf, format="JPEG", quality=85)
@@ -853,9 +851,7 @@ def create_server(
 
     @mcp.tool(
         title="Scene Storage & Sharing",
-        annotations=ToolAnnotations(
-            readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True
-        ),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, idempotentHint=False, openWorldHint=True),
     )
     def scene_storage(
         action: Annotated[StorageAction, Field(description="Storage action.")] = "save",
@@ -956,6 +952,7 @@ def create_server(
         raise ToolError(f"Unsupported export format '{format}'. Use 'png' or 'svg'.")
 
     if is_full:
+
         @mcp.tool(
             title="Generate Diagram",
             annotations=ToolAnnotations(
@@ -1031,7 +1028,9 @@ def create_server(
                     service.draw_graph,
                     [node.model_dump() if hasattr(node, "model_dump") else node for node in nodes],
                     [edge.model_dump() if hasattr(edge, "model_dump") else edge for edge in edges],
-                    clusters=[cluster.model_dump() if hasattr(cluster, "model_dump") else cluster for cluster in clusters]
+                    clusters=[
+                        cluster.model_dump() if hasattr(cluster, "model_dump") else cluster for cluster in clusters
+                    ]
                     if clusters
                     else None,
                     layout=layout,
@@ -1051,6 +1050,7 @@ def create_server(
                 raise ToolError(f"Unsupported diagram format: {format}")
 
     if is_full:
+
         @mcp.tool(
             title="Manage Element State",
             annotations=ToolAnnotations(
@@ -1079,6 +1079,7 @@ def create_server(
                 raise ToolError(f"Unsupported element action: {action}")
 
     if is_full:
+
         @mcp.tool(
             title="Set Canvas Viewport",
             annotations=ToolAnnotations(
@@ -1105,6 +1106,7 @@ def create_server(
             )
 
     if is_full:
+
         @mcp.tool(
             title="Control Live Canvas Server",
             annotations=ToolAnnotations(
@@ -1138,9 +1140,7 @@ def create_server(
             "server_version": get_server_version(),
             "tool_count": 18 if is_full else 14,
             "capabilities": {
-                "generators": (
-                    ["mermaid", "architecture_dsl", "sugiyama_graph"] if is_full else []
-                ),
+                "generators": (["mermaid", "architecture_dsl", "sugiyama_graph"] if is_full else []),
                 "export": ["png", "svg", "excalidraw_json", "obsidian_markdown"],
                 "repair": "5-phase topological auto_fix_layout with rollback",
                 "full_only_features": [
@@ -1218,9 +1218,7 @@ def create_server(
             )
             kwargs["host_origin_protection"] = "auto" if allow_remote else True
         if kwargs.get("allowed_hosts") is None:
-            env_hosts = [
-                h.strip() for h in os.environ.get("EXCALIDRAW_HTTP_ALLOWED_HOSTS", "").split(",") if h.strip()
-            ]
+            env_hosts = [h.strip() for h in os.environ.get("EXCALIDRAW_HTTP_ALLOWED_HOSTS", "").split(",") if h.strip()]
             if env_hosts:
                 kwargs["allowed_hosts"] = env_hosts
         if kwargs.get("allowed_origins") is None:

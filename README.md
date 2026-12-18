@@ -6,7 +6,7 @@
 **A headless, in-memory Model Context Protocol server enabling AI agents to programmatically generate, inspect, repair, and export native Excalidraw diagrams.**
 
 [![License: MIT](https://img.shields.io/github/license/Dharshan2208/excalidraw-mcp?style=for-the-badge)](LICENSE)
-[![PyPI Version](https://img.shields.io/pypi/v/exca-mcp?style=for-the-badge)](https://pypi.org/project/exca-mcp/)
+[![PyPI Version](https://img.shields.io/pypi/v/excalimcp?style=for-the-badge)](https://pypi.org/project/excalimcp/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![CI Status](https://img.shields.io/github/actions/workflow/status/Dharshan2208/excalidraw-mcp/ci.yml?style=for-the-badge)](https://github.com/Dharshan2208/excalidraw-mcp/actions)
 [![GitHub Stars](https://img.shields.io/github/stars/Dharshan2208/excalidraw-mcp?style=for-the-badge)](https://github.com/Dharshan2208/excalidraw-mcp/stargazers)
@@ -51,13 +51,13 @@ Operating directly on scene graphs and element trees in memory with FreeType fon
 Run Excalidraw MCP instantly with [`uvx`](https://docs.astral.sh/uv/) (zero install required):
 
 ```bash
-uvx exca-mcp
+uvx excalimcp
 ```
 
 Or install via `pip`:
 
 ```bash
-pip install exca-mcp
+pip install excalimcp
 python -m excalidraw_mcp
 ```
 
@@ -67,8 +67,8 @@ python -m excalidraw_mcp
 
 | Method | Command | Description |
 |---|---|---|
-| **uvx** *(Recommended)* | `uvx exca-mcp` | Zero-install ephemeral execution. |
-| **pip** | `pip install exca-mcp` | Standard Python package installation. |
+| **uvx** *(Recommended)* | `uvx excalimcp` | Zero-install ephemeral execution. |
+| **pip** | `pip install excalimcp` | Standard Python package installation. |
 | **Docker** | `docker run -i --rm exca-mcp` | Containerized execution via stdio. |
 | **Source** | `uv sync --locked && uv run exca-mcp` | Local clone for development. |
 
@@ -171,7 +171,7 @@ Minimal Dockerfile for remote deployments:
 
 ```dockerfile
 FROM python:3.12-slim
-RUN pip install --no-cache-dir exca-mcp
+RUN pip install --no-cache-dir excalimcp
 EXPOSE 8000
 CMD ["exca-mcp", "--transport", "streamable-http", "--host", "0.0.0.0", "--port", "8000"]
 ```
