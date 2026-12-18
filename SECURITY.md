@@ -6,7 +6,7 @@ We take the security of Excalidraw MCP seriously. If you believe you have found 
 
 Please report security vulnerabilities confidentially through GitHub Security Advisories:
 
-👉 [Report a security advisory](https://github.com/Dharshan2208/excalidraw-mcp/security/advisories/new)
+👉 [Report a security advisory](https://github.com/Dharshan2208/excalimcp/security/advisories/new)
 
 When reporting a vulnerability, please include:
 - A description of the issue and potential impact

@@ -100,7 +100,7 @@ Users who prefer local skill files can install all five skills directly with `np
 
 ```bash
 # Install via Vercel/agentskills CLI directly from GitHub
-npx skills add Dharshan2208/excalidraw-mcp
+npx skills add Dharshan2208/excalimcp
 ```
 
 #### CLI Installer Basic Usage

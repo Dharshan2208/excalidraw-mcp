@@ -40,11 +40,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Dharshan2208/excalidraw-mcp"
-Repository = "https://github.com/Dharshan2208/excalidraw-mcp"
-Documentation = "https://github.com/Dharshan2208/excalidraw-mcp#readme"
-Issues = "https://github.com/Dharshan2208/excalidraw-mcp/issues"
-Changelog = "https://github.com/Dharshan2208/excalidraw-mcp/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/Dharshan2208/excalimcp"
+Repository = "https://github.com/Dharshan2208/excalimcp"
+Documentation = "https://github.com/Dharshan2208/excalimcp#readme"
+Issues = "https://github.com/Dharshan2208/excalimcp/issues"
+Changelog = "https://github.com/Dharshan2208/excalimcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 excalimcp = "excalidraw_mcp.server:main"

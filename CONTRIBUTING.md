@@ -10,8 +10,8 @@ Thank you for your interest in contributing to Excalidraw MCP (`excalimcp`).
 
 ### Clone & Install
 ```bash
-git clone https://github.com/Dharshan2208/excalidraw-mcp.git
-cd excalidraw-mcp
+git clone https://github.com/Dharshan2208/excalimcp.git
+cd excalimcp
 
 # Create virtual environment and install dependencies
 uv sync --all-extras

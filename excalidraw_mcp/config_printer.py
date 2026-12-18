@@ -50,7 +50,7 @@ CLIENT_TEMPLATES: dict[str, Any] = {
     },
     "antigravity": {
         "filename": "~/.gemini/antigravity-cli/mcp_config.json",
-        "doc_url": "https://github.com/Dharshan2208/excalidraw-mcp",
+        "doc_url": "https://github.com/Dharshan2208/excalimcp",
         "config": {
             "mcpServers": {
                 "excalidraw": {

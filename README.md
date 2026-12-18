@@ -1,16 +1,16 @@
 <div align="center">
 
 # Excalidraw MCP Server
-<!-- mcp-name: io.github.Dharshan2208/excalidraw-mcp -->
+<!-- mcp-name: io.github.Dharshan2208/excalimcp -->
 
 **A headless, in-memory Model Context Protocol server enabling AI agents to programmatically generate, inspect, repair, and export native Excalidraw diagrams.**
 
-[![License: MIT](https://img.shields.io/github/license/Dharshan2208/excalidraw-mcp?style=for-the-badge)](LICENSE)
+[![License: MIT](https://img.shields.io/github/license/Dharshan2208/excalimcp?style=for-the-badge)](LICENSE)
 [![PyPI Version](https://img.shields.io/pypi/v/excalimcp?style=for-the-badge)](https://pypi.org/project/excalimcp/)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![CI Status](https://img.shields.io/github/actions/workflow/status/Dharshan2208/excalidraw-mcp/ci.yml?style=for-the-badge)](https://github.com/Dharshan2208/excalidraw-mcp/actions)
-[![GitHub Stars](https://img.shields.io/github/stars/Dharshan2208/excalidraw-mcp?style=for-the-badge)](https://github.com/Dharshan2208/excalidraw-mcp/stargazers)
-[![Dharshan2208/excalidraw-mcp MCP server](https://glama.ai/mcp/servers/Dharshan2208/excalidraw-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Dharshan2208/excalidraw-mcp)
+[![CI Status](https://img.shields.io/github/actions/workflow/status/Dharshan2208/excalimcp/ci.yml?style=for-the-badge)](https://github.com/Dharshan2208/excalimcp/actions)
+[![GitHub Stars](https://img.shields.io/github/stars/Dharshan2208/excalimcp?style=for-the-badge)](https://github.com/Dharshan2208/excalimcp/stargazers)
+[![Dharshan2208/excalimcp MCP server](https://glama.ai/mcp/servers/Dharshan2208/excalimcp/badges/score.svg)](https://glama.ai/mcp/servers/Dharshan2208/excalimcp)
 
 </div>
 
@@ -24,8 +24,8 @@ Operating directly on scene graphs and element trees in memory with FreeType fon
 
 ## Visual Showcase
 
-![Excalidraw MCP System Architecture](https://raw.githubusercontent.com/Dharshan2208/excalidraw-mcp/main/docs/architecture.png)
-*System architecture diagram generated programmatically by Excalidraw MCP itself. Editable source: [docs/architecture.excalidraw](https://raw.githubusercontent.com/Dharshan2208/excalidraw-mcp/main/docs/architecture.excalidraw).*
+![Excalidraw MCP System Architecture](https://raw.githubusercontent.com/Dharshan2208/excalimcp/main/docs/architecture.png)
+*System architecture diagram generated programmatically by Excalidraw MCP itself. Editable source: [docs/architecture.excalidraw](https://raw.githubusercontent.com/Dharshan2208/excalimcp/main/docs/architecture.excalidraw).*
 
 ---
 
@@ -42,7 +42,7 @@ Operating directly on scene graphs and element trees in memory with FreeType fon
 - **High-Resolution Headless Export (`export_diagram`)**: Headless Pillow rasterization generating PNG exports up to 8192 px, vector SVG exports (`export_diagram(format="svg")`), Obsidian Excalidraw plugin Markdown files (`scene_storage(action="export", format="obsidian")`), and inline vision previews (`preview`) capped to optimal model envelopes (`max_dimension=1568`).
 - **Interactive Live Canvas (`live_server`)**: Real-time Starlette/Uvicorn WebSocket visualizer streaming agent mutations live into an open browser tab.
 - **Encrypted Web Sharing (`scene_storage`)**: Publishes scenes directly to excalidraw.com using 128-bit AES-GCM client-side encryption via `scene_storage(action="share_url")`.
-- **Bundled Agent Skills**: Packages 5 agent skills covering architecture design, flowcharts, 60-30-10 color palettes, planning, and quality gates (plus `skills/scripts/validate_scene.py`), installable via `npx skills add Dharshan2208/excalidraw-mcp` or `excalimcp install-skills` (including Claude Code discovery via `--claude` and Codex CLI via `--codex`).
+- **Bundled Agent Skills**: Packages 5 agent skills covering architecture design, flowcharts, 60-30-10 color palettes, planning, and quality gates (plus `skills/scripts/validate_scene.py`), installable via `npx skills add Dharshan2208/excalimcp` or `excalimcp install-skills` (including Claude Code discovery via `--claude` and Codex CLI via `--codex`).
 
 ---
 
@@ -92,7 +92,7 @@ excalimcp print-config codex       # Codex CLI (TOML snippet)
 excalimcp print-config antigravity # Google Antigravity / Gemini CLI
 
 # Install agent skills into your editor
-npx skills add Dharshan2208/excalidraw-mcp
+npx skills add Dharshan2208/excalimcp
 
 # Or use the bundled CLI installer
 excalimcp install-skills --claude    # ~/.claude/skills/excalidraw/
@@ -247,8 +247,8 @@ For comprehensive end-to-end multi-tier cloud and flowchart workflows, see [docs
 
 ```bash
 # Clone the repository
-git clone https://github.com/Dharshan2208/excalidraw-mcp.git
-cd excalidraw-mcp
+git clone https://github.com/Dharshan2208/excalimcp.git
+cd excalimcp
 
 # Synchronize dependencies with uv (including test & dev tools)
 uv sync --locked

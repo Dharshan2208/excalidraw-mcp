@@ -89,4 +89,4 @@ When publishing scenes to `excalidraw.com`:
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in Excalidraw MCP, please report it via the [GitHub Security Advisory form](https://github.com/Dharshan2208/excalidraw-mcp/security/advisories/new) or see [SECURITY.md](../SECURITY.md).
+If you discover a security vulnerability in Excalidraw MCP, please report it via the [GitHub Security Advisory form](https://github.com/Dharshan2208/excalimcp/security/advisories/new) or see [SECURITY.md](../SECURITY.md).
